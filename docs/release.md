@@ -39,6 +39,8 @@ If the folder already has Git history, skip initialization and inspect the exist
 
 ## GitHub Actions
 
+Both hosted workflows pin Ubuntu 24.04 for compatibility with the bundled Web Playwright fork. Do not move to a newer runner until both browser revisions are supported.
+
 - `ci.yml`: test PRs and main pushes; install dependencies, both shared and bundled Web Chromium revisions, and pinned Bruno CLI; build, run package contracts and boot all five Studios. No registry publishing, credentials or live test devices.
 - `npm-release.yml`: manual dispatch from main, exact version, protected `npm-release` environment. Build/test in a job without OIDC permission, scan source and eight archives, install exact archives into a clean consumer, test the installed MCP gateway and controlled PASS-gated write, then pass the reviewed artifact to a separate protected publisher that verifies integrity and publishes dependency-first with npm OIDC.
 
