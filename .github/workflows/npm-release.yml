@@ -30,7 +30,10 @@ jobs:
         run: |
           node -e 'const fs=require("node:fs");const version=process.env.RELEASE_VERSION;if(!/^\d+\.\d+\.\d+$/.test(version)||require("./package.json").version!==version)process.exit(1);for(const dir of fs.readdirSync("packages"))if(JSON.parse(fs.readFileSync("packages/"+dir+"/package.json")).version!==version)process.exit(1)'
       - run: npm ci --ignore-scripts
-      - run: npx --no-install playwright install --with-deps chromium
+      - name: Install shared Playwright Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Install bundled Web Playwright Chromium
+        run: node packages/web/bin/synora-web.js install --with-deps chromium
       - run: npm install -g @usebruno/cli@3.2.2
       - run: npm run build
       - run: npm test

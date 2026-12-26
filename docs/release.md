@@ -39,7 +39,7 @@ If the folder already has Git history, skip initialization and inspect the exist
 
 ## GitHub Actions
 
-- `ci.yml`: test PRs and main pushes; install dependencies, Chromium and pinned Bruno CLI; build, run package contracts and boot all five Studios. No registry publishing, credentials or live test devices.
+- `ci.yml`: test PRs and main pushes; install dependencies, both shared and bundled Web Chromium revisions, and pinned Bruno CLI; build, run package contracts and boot all five Studios. No registry publishing, credentials or live test devices.
 - `npm-release.yml`: manual dispatch from main, exact version, protected `npm-release` environment. Build/test in a job without OIDC permission, scan source and eight archives, install exact archives into a clean consumer, test the installed MCP gateway and controlled PASS-gated write, then pass the reviewed artifact to a separate protected publisher that verifies integrity and publishes dependency-first with npm OIDC.
 
 In Settings → Environments create `npm-release`, restrict to main, and add required reviewers where available. Add the repository Actions secret `SYNORA_RELEASE_DENYLIST` with the private JSON (never in Git). The build job uses it to scan before uploading the sanitized candidate artifact; the protected publish job scans the downloaded bytes again. Only the publish job receives OIDC permission. Review every workflow change before approval. Configure trusted publishers in npm for each package using the exact GitHub owner/repository, workflow filename `npm-release.yml` and environment `npm-release`. See [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) and [GitHub publishing guide](https://docs.github.com/en/actions/tutorials/publish-packages/publish-nodejs-packages).

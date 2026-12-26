@@ -18,7 +18,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx --no-install playwright install --with-deps chromium
+      - name: Install shared Playwright Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Install bundled Web Playwright Chromium
+        run: node packages/web/bin/synora-web.js install --with-deps chromium
       - run: npm install -g @usebruno/cli@3.2.2
       - run: npm run build
       - run: npm test

@@ -28,6 +28,7 @@ From the repository root, after installing dependencies and building the workspa
 npm ci --ignore-scripts
 npm run build
 npx playwright install chromium
+node packages/web/bin/synora-web.js install chromium
 node scripts/capture-studios.cjs
 ```
 
