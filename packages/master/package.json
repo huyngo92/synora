@@ -1,6 +1,6 @@
 {
-  "name": "@synora/master",
-  "version": "2.0.0",
+  "name": "@synora-test/master",
+  "version": "1.0.0",
   "description": "Local test orchestration across API, browser, database and mobile testing studios.",
   "license": "UNLICENSED",
   "type": "commonjs",
@@ -26,8 +26,8 @@
     "studio": "node studio/index.js"
   },
   "dependencies": {
-    "@synora/core": "2.0.0",
-    "@synora/studio": "2.0.0",
+    "@synora-test/core": "1.0.0",
+    "@synora-test/studio": "1.0.0",
     "express": "^4.21.2",
     "js-yaml": "^4.1.0"
   },

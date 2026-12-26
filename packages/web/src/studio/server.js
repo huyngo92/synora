@@ -42,9 +42,9 @@ const aiFull = require("./ai-full");
 const path = __importStar(require("path"));
 const child_process_1 = require("child_process");
 const express_1 = __importDefault(require("express"));
-const config_1 = require("@synora/core/config");
+const config_1 = require("@synora-test/core/config");
 const allure_1 = require("./allure");
-const synora_allure_1 = require("@synora/core/allure");
+const synora_allure_1 = require("@synora-test/core/allure");
 function parseServerArgs() {
     const args = process.argv.slice(2);
     let port = 7734;
@@ -71,9 +71,9 @@ if (fs.realpathSync(FLOWS_DIR) !== FLOWS_DIR || fs.realpathSync(REPORTS_DIR) !==
     throw new Error('Project folders must not be symlinks');
 const TOOLS_DIR = path.resolve(__dirname, '../..');
 const SYNORA_TEST_BIN = path.join(TOOLS_DIR, 'bin', 'synora-web.js');
-const SYNORA_UI_DIR = require('@synora/studio').assetDir;
-const { RunStore } = require('@synora/core/run-store');
-const SuiteMeta = require('@synora/core/suite-meta');
+const SYNORA_UI_DIR = require('@synora-test/studio').assetDir;
+const { RunStore } = require('@synora-test/core/run-store');
+const SuiteMeta = require('@synora-test/core/suite-meta');
 const PLAYWRIGHT_CLI = path.join(TOOLS_DIR, 'vendor', 'playwright-core', 'cli.js');
 function insideExisting(root, file) {
     try {
@@ -728,7 +728,7 @@ app.use('/reports', (req, res, next) => {
 app.get('/api/ai/identity', (_req, res) => {
     res.json({engine:'web',projectFingerprint:crypto.createHash('sha256').update(WEB_TESTING_DIR).digest('hex')});
 });
-app.use('/api/ai/full', require('@synora/core/ai-full').createAiFullGuard({engine:'web',projectRoot:WEB_TESTING_DIR}));
+app.use('/api/ai/full', require('@synora-test/core/ai-full').createAiFullGuard({engine:'web',projectRoot:WEB_TESTING_DIR}));
 app.post('/api/ai/full/run', (req,res) => {
     const v=req.body;
     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['suiteId','environment','baseUrl','browser','timeout'].includes(k))||

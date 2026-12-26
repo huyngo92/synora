@@ -7,7 +7,7 @@ const path=require('node:path');
 const runText='name: Trial only\nvars:\n  seed: 0.02\nsteps:\n  - id: first\n    tool: set\n    with:\n      vars:\n        copied: "${vars.seed}"\n  - id: pause\n    tool: wait\n    with:\n      seconds: "${steps.first.copied}"\n  - id: last\n    tool: set\n    with:\n      vars:\n        marker: "${steps.pause.status}"\n';
 async function setup(t){
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'synora-master-trial-')));
- const {trial}=await import('@synora/master/mcp/trial');
+ const {trial}=await import('@synora-test/master/mcp/trial');
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  return {root,run:(text=runText,policy={enabled:true},draftExtra={})=>trial({projectRoot:root,writeTool:'master_save_workflow',draft:{file:'trial.yml',text,...draftExtra},policy})};
 }

@@ -7,7 +7,7 @@ Master integrates with the shared Synora MCP gateway as a scoped project authori
 Install the local gateway and point its stdio configuration at the Master project:
 
 ```sh
-npm install --save-dev @synora/master @synora/mcp
+npm install --save-dev @synora-test/master @synora-test/mcp
 npx synora-mcp --project /absolute/path/to/master-project --tool master
 ```
 

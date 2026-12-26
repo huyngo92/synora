@@ -3,7 +3,7 @@
 /**
  * synora-test — public API for use in JS helpers
  *
- * const { BaseService, AuthService, YamlRunner, DataLoader } = require('@synora/web');
+ * const { BaseService, AuthService, YamlRunner, DataLoader } = require('@synora-test/web');
  */
 
 const { YamlRunner } = require('./runner/YamlRunner');

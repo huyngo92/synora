@@ -5,12 +5,12 @@
 Requirements: Node.js 22.18+, Bruno CLI 3.x, and optionally Chrome/Playwright for PDF. Install the published packages into **your testing project**, not into the test collections.
 
 ```sh
-npm install -D @synora/api @usebruno/cli
+npm install -D @synora-test/api @usebruno/cli
 npx synora-api doctor --project .
 npx synora-api studio --project . --port 7733
 ```
 
-From the development monorepo, use `npm run studio --workspace @synora/api -- --project /path/to/your-project` or invoke the package CLI directly. Open http://127.0.0.1:7733. The Studio binds to loopback and denies unauthorized cross-origin requests. No external service or shared credentials are required.
+From the development monorepo, use `npm run studio --workspace @synora-test/api -- --project /path/to/your-project` or invoke the package CLI directly. Open http://127.0.0.1:7733. The Studio binds to loopback and denies unauthorized cross-origin requests. No external service or shared credentials are required.
 
 `doctor` discovers collections and checks the installed Bruno CLI version. If Bruno is unavailable, install CLI 3.x and use the project npm scripts / `npx` so the local binary is on PATH.
 
@@ -143,7 +143,7 @@ packages/api/
 └── test/                 # Local development tests, excluded from npm package
 ```
 
-Studio ➜ validated run configuration ➜ Bruno subprocess ➜ temporary JSON ➜ normalized results ➜ HTML/Excel/PDF/Allure. Common branding, Loopback HTTP guards, shared assets, PDF rendering and Allure generation live in `@synora/core` and `@synora/studio`.
+Studio ➜ validated run configuration ➜ Bruno subprocess ➜ temporary JSON ➜ normalized results ➜ HTML/Excel/PDF/Allure. Common branding, Loopback HTTP guards, shared assets, PDF rendering and Allure generation live in `@synora-test/core` and `@synora-test/studio`.
 
 MCP is a separate authoring path: MCP client ➜ shared gateway ➜ API adapter ➜ safe local .bru draft. It does not run Bruno, read secret variables, or access network targets.
 

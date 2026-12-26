@@ -1,11 +1,11 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
 const express=require('express');
-const {readBranding}=require('@synora/core/config');
-const {localOnly}=require('@synora/core/http');
-const {createAiFullGuard}=require('@synora/core/ai-full');
-const {mountStudio,renderPdf}=require('@synora/studio');
-const allure=require('@synora/core/allure');
+const {readBranding}=require('@synora-test/core/config');
+const {localOnly}=require('@synora-test/core/http');
+const {createAiFullGuard}=require('@synora-test/core/ai-full');
+const {mountStudio,renderPdf}=require('@synora-test/studio');
+const allure=require('@synora-test/core/allure');
 const M=require('./model'),R=require('./report');
 const ID=/^[a-f0-9-]{36}$/;
 function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5}={}){

@@ -49,13 +49,13 @@ import {
 } from './engine';
 import { renderReport, sendWebhook } from './report';
 import {exportMasterAllure,masterAllurePath,terminalMaster} from './allure';
-import {generateAllure,removeAllure} from '@synora/core/allure';
+import {generateAllure,removeAllure} from '@synora-test/core/allure';
 import { parseCron, cronMatches } from './cron';
 
 const PORT = Number(process.env.MASTER_PORT ?? 7736);
 const MAX_PARALLEL = Math.max(1, Number(process.env.MASTER_MAX_PARALLEL ?? 5) || 5);
-const {mountStudio,renderPdf}=require('@synora/studio');
-const {localOnly,confinedFile}=require('@synora/core/http');
+const {mountStudio,renderPdf}=require('@synora-test/studio');
+const {localOnly,confinedFile}=require('@synora-test/core/http');
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const SCHEDULES_FILE = path.join(MASTER_DIR, 'config', 'schedules.json');
 
@@ -262,7 +262,7 @@ const toolParam = (req: Request): ToolId => {
   return id;
 };
 
-app.get('/health', (_req, res) => { res.json({ ok: true, version: '2.0.0' }); });
+app.get('/health', (_req, res) => { res.json({ ok: true, version: '1.0.0' }); });
 
 // All Full Access routes are denied unless the shared operator-local policy
 // guard authenticates the private AI token and exact Studio/project identity.
@@ -271,7 +271,7 @@ app.get('/api/ai/identity',(_req,res)=>{
   res.setHeader('Cache-Control','no-store');
   res.json({engine:'master',projectFingerprint:createHash('sha256').update(fs.realpathSync(MASTER_DIR)).digest('hex')});
 });
-const {createAiFullGuard}=require('@synora/core/ai-full');
+const {createAiFullGuard}=require('@synora-test/core/ai-full');
 app.use('/api/ai/full',createAiFullGuard({engine:'master',projectRoot:MASTER_DIR}));
 const aiFullRuns=new Set<string>();
 const aiWrap=(fn:(req:Request,res:Response)=>unknown|Promise<unknown>)=>async(req:Request,res:Response)=>{

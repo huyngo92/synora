@@ -5,10 +5,10 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const dir=path.resolve(process.argv[2]||''),version=process.argv[3],order=['core','studio','api','web','db','mobile','master','mcp'];
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.SYNORA_PUBLISH_APPROVED!=='yes'||!/^\d+\.\d+\.\d+$/.test(version||'')||!process.argv[2])throw Error('Protected release workflow and explicit stable version required');
 const rows=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
-if(rows.length!==order.length||!order.every(n=>rows.some(r=>r.name==='@synora/'+n&&r.version===version)))throw Error('Release manifest version or package mismatch');
+if(rows.length!==order.length||!order.every(n=>rows.some(r=>r.name==='@synora-test/'+n&&r.version===version)))throw Error('Release manifest version or package mismatch');
 const files=order.map(n=>{
- const row=rows.find(r=>r.name==='@synora/'+n);
- if(row.filename!=='synora-'+n+'-'+version+'.tgz')throw Error('Unexpected tarball name');
+ const row=rows.find(r=>r.name==='@synora-test/'+n);
+ if(row.filename!=='synora-test-'+n+'-'+version+'.tgz')throw Error('Unexpected tarball name');
  const file=path.join(dir,row.filename),sri='sha512-'+crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64');
  if(sri!==row.integrity)throw Error('Tarball integrity mismatch');
  return {...row,file};

@@ -30,7 +30,7 @@ def main():
                 text=raw.decode('utf8','ignore')
                 if any(r.search(name) or r.search(text) for r in deny) or secret.search(text):
                     issues.append('private identity/credential pattern candidate in '+name)
-        if not meta or not re.fullmatch(r'@synora/(core|studio|web|api|db|mobile|master|mcp)',meta.get('name','')) or meta.get('license')!='UNLICENSED' or not meta.get('files') or meta.get('private'):
+        if not meta or not re.fullmatch(r'@synora-test/(core|studio|web|api|db|mobile|master|mcp)',meta.get('name','')) or meta.get('license')!='UNLICENSED' or not meta.get('files') or meta.get('private'):
             issues.append('invalid scoped release manifest')
         print(f"{file.name}: {count} files, {file.stat().st_size} bytes — {'FAIL' if issues else 'PASS'}")
         for issue in issues:print('  '+issue)

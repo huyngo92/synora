@@ -17,7 +17,7 @@ import { loadToolSettings, isServerTool, checkAlive, startServer, waitAlive, TOO
 export const SCENARIOS_DIR = path.join(MASTER_DIR, 'scenarios');
 // Thẻ môi trường + active/inactive lưu trong file kịch bản (dùng chung các tool Synora)
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-export const SuiteMeta = require('@synora/core/suite-meta');
+export const SuiteMeta = require('@synora-test/core/suite-meta');
 export const RUNS_DIR      = path.join(MASTER_DIR, 'runs');
 for(const dir of [SCENARIOS_DIR,RUNS_DIR]) {fs.mkdirSync(dir,{recursive:true,mode:0o700}); if(!fs.lstatSync(dir).isDirectory() || fs.realpathSync(dir)!==dir) throw new Error('Unsafe project directory');}
 

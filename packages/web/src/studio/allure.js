@@ -11,7 +11,7 @@ exports.regenerateWebAllure = regenerateWebAllure;
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_crypto_1 = require("node:crypto");
 const node_path_1 = __importDefault(require("node:path"));
-const synora_allure_1 = require("@synora/core/allure");
+const synora_allure_1 = require("@synora-test/core/allure");
 function safeLabel(v) { return typeof v === 'string' && v.length <= 100 && /^[\p{L}\p{N}][\p{L}\p{N} .,&()_-]*$/u.test(v) && !/[0-9]{4,}|PRIVATE|SECRET|PASSWORD|TOKEN|CREDENTIAL|SENTINEL|OTP|BEARER|AUTHORIZATION/i.test(v) ? v : undefined; }
 function source(root, rel) { if (typeof rel !== 'string' || !/^flows\/[A-Za-z0-9_./ -]+\.ya?ml$/i.test(rel))
     return; const base = node_path_1.default.resolve(root, 'flows'), f = node_path_1.default.resolve(root, rel); if (!f.startsWith(base + node_path_1.default.sep))

@@ -14,7 +14,7 @@ export const engines = ['api','web','db','master','mobile'];
 // Never resolve a module from the consumer project. Only installed package adapters.
 const req = createRequire(import.meta.url);
 function resolveAdapter(engine,kind='tools') {
-  const pkg = req.resolve('@synora/'+engine+'/mcp'+(kind==='trial'?'/trial':kind==='full'?'/full':''));
+  const pkg = req.resolve('@synora-test/'+engine+'/mcp'+(kind==='trial'?'/trial':kind==='full'?'/full':''));
   return pathToFileURL(pkg).href;
 }
 function rootDirectory(p) {
@@ -120,7 +120,7 @@ export async function createGateway({project,tool,allowWrite=false,testRecord=fa
     const schema={type:'object',properties:{},additionalProperties:false};
     tools.set('ai_control_status',{name:'ai_control_status',description:'Return policy mode, remaining attempts, proof expiry and enabled engines without disclosing endpoints or credentials.',inputSchema:schema,validate:ajv.compile(schema),readOnly:true,handler:()=>({...controller.status(),mode:approved?'approved':'test-record'})});
   }
-  const server = new Server({name:'synora-mcp',version:'2.0.0'},{capabilities:{tools:{}}});
+  const server = new Server({name:'synora-mcp',version:'1.0.0'},{capabilities:{tools:{}}});
   server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:[...tools.values()].map(t=>({
     name:t.name,description:t.description,inputSchema:t.inputSchema,
     annotations:{readOnlyHint:t.readOnly,destructiveHint:!t.readOnly,openWorldHint:t.openWorld===true}

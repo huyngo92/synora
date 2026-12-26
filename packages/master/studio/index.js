@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const path=require('node:path');
-const {studioArgs}=require('@synora/core/studio-project');
+const {studioArgs}=require('@synora-test/core/studio-project');
 try {
   const resolved=studioArgs('master',path.resolve(__dirname,'..'),process.argv.slice(2));
   if(resolved.help){console.log(resolved.text);process.exit(0);}

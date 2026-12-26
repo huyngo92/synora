@@ -1,6 +1,6 @@
 # Architecture
 
-This npm workspace contains independent runner packages backed by `@synora/core` and `@synora/studio`. Package assets are read-only; user project files remain outside the install. All studio servers bind loopback by default. Master orchestrates configured adapters rather than searching sibling repositories. Keep project-specific plugins, credentials and data in the consuming project. Generic engines must reject unsupported private behavior rather than silently bypass it.
+This npm workspace contains independent runner packages backed by `@synora-test/core` and `@synora-test/studio`. Package assets are read-only; user project files remain outside the install. All studio servers bind loopback by default. Master orchestrates configured adapters rather than searching sibling repositories. Keep project-specific plugins, credentials and data in the consuming project. Generic engines must reject unsupported private behavior rather than silently bypass it.
 
 
 ## AI authoring boundary
@@ -8,7 +8,7 @@ This npm workspace contains independent runner packages backed by `@synora/core`
 ```text
  AI client (stdio JSON-RPC)
            |
-    @synora/mcp
+    @synora-test/mcp
            |
    Five engine providers
            |

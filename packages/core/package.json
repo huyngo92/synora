@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "1.0.0",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -14,7 +14,7 @@
     "testing",
     "qa"
   ],
-  "name": "@synora/core",
+  "name": "@synora-test/core",
   "description": "Shared project config, runner state, suite metadata and Allure reporting for Synora",
   "main": "src/index.js",
   "exports": {

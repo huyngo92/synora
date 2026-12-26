@@ -1,6 +1,6 @@
 {
-  "name": "@synora/api",
-  "version": "2.0.0",
+  "name": "@synora-test/api",
+  "version": "1.0.0",
   "description": "Local Bruno API testing studio with suite execution, history, and Allure reports",
   "license": "UNLICENSED",
   "engines": {
@@ -25,8 +25,8 @@
     "studio": "node studio/index.js"
   },
   "dependencies": {
-    "@synora/core": "2.0.0",
-    "@synora/studio": "2.0.0",
+    "@synora-test/core": "1.0.0",
+    "@synora-test/studio": "1.0.0",
     "exceljs": "^4.4.0",
     "express": "^4.21.2"
   },

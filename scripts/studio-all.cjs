@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),{spawn}=require('node:child_process');
-const {defaultProject}=require('@synora/core/studio-project');
+const {defaultProject}=require('@synora-test/core/studio-project');
 const root=path.resolve(__dirname,'..'),tools=['api','web','db','master','mobile'],args=process.argv.slice(2);
 function take(key){const i=args.indexOf(key);if(i<0)return;const v=args[i+1];if(!v||v.startsWith('--'))throw Error(key+' requires a value');args.splice(i,2);return v;}
 function flag(key){const i=args.indexOf(key);if(i<0)return false;args.splice(i,1);return true;}

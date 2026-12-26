@@ -62,7 +62,7 @@ packages/web/
 ```
 
 ```sh
-npm install -D @synora/web
+npm install -D @synora-test/web
 npx synora-web install chromium
 npx synora-web studio --project . --port 7734
 ```
@@ -86,7 +86,7 @@ The Studio is a local server. Do not expose it to public networks. Review script
 
 ```bash
 # Cài từ npm
-npm install -g @synora/web
+npm install -g @synora-test/web
 synora-web install chromium # tải chromium cho Playwright đi kèm
 
 # Hoặc từ source (dev local)
@@ -531,7 +531,7 @@ Thông tin thêm cho dòng meta, truyền qua biến môi trường khi chạy:
 SYNORA_ENV=uat SYNORA_OWNER=qa.owner synora-web suite suites/smoke.yaml
 ```
 
-Giao diện lấy từ tài nguyên dùng chung của `@synora/studio`. Branding dự án có thể cấu hình cục bộ trong `synora.config.json`.
+Giao diện lấy từ tài nguyên dùng chung của `@synora-test/studio`. Branding dự án có thể cấu hình cục bộ trong `synora.config.json`.
 
 ### Cấu trúc report.json
 
@@ -679,7 +679,7 @@ Gọi hàm JS tùy chỉnh khi logic phức tạp hơn YAML:
 
 ```js
 // helpers/login-api.js
-const { AuthService } = require('@synora/web');
+const { AuthService } = require('@synora-test/web');
 
 module.exports.loginAndSetCookie = async function(page, context, vars, opts) {
   const auth = new AuthService(context, vars.config.baseUrl);
@@ -703,7 +703,7 @@ Hàm helper nhận đầu vào `(page, context, vars, opts)` trong đó `vars` l
 ### BaseService & AuthService
 
 ```js
-const { BaseService, AuthService } = require('@synora/web');
+const { BaseService, AuthService } = require('@synora-test/web');
 
 // BaseService — HTTP client thuần
 const svc = new BaseService(context, 'https://api.example.com');

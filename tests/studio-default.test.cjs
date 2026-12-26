@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),{spawn,spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),names=['api','web','db','master','mobile'];
-const {studioArgs,defaultProject}=require('@synora/core/studio-project');
+const {studioArgs,defaultProject}=require('@synora-test/core/studio-project');
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 function temporary(t){const folder=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'synora-default-test-')));t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));return folder;}
 function env(folder){const {SYNORA_AI_FULL_POLICY,...rest}=process.env;return {...rest,SYNORA_STUDIO_WORKSPACE_ROOT:folder};}

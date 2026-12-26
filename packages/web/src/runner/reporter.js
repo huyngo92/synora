@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const {readBranding,brandingLogo}=require('@synora/core/config');
+const {readBranding,brandingLogo}=require('@synora-test/core/config');
 
 // ---------------------------------------------------------------------------
 // HTML report — khung chuẩn Synora (cùng giao diện với report của Synora API / DB
@@ -17,7 +17,7 @@ const {readBranding,brandingLogo}=require('@synora/core/config');
 //   SYNORA_OWNER       người maintain suite (vd "qa.owner, qa.maintainer")
 //   SYNORA_SUITE_FILE  đường dẫn suite hiển thị ở crumb (vd "suites/login.yaml")
 // ---------------------------------------------------------------------------
-const BRAND_DIR = require('@synora/studio').assetDir;
+const BRAND_DIR = require('@synora-test/studio').assetDir;
 let _brandCache = null;
 function _brand() {
   if (_brandCache) return _brandCache;

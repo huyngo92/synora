@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "1.0.0",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -14,7 +14,7 @@
     "testing",
     "qa"
   ],
-  "name": "@synora/studio",
+  "name": "@synora-test/studio",
   "description": "Shared local web workbench, branding, accessibility and PDF rendering for Synora",
   "main": "src/index.js",
   "exports": {
@@ -30,7 +30,7 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "dependencies": {
-    "@synora/core": "2.0.0",
+    "@synora-test/core": "1.0.0",
     "playwright": "1.58.2"
   },
   "scripts": {

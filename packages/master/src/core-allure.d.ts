@@ -1,4 +1,4 @@
-declare module '@synora/core/allure' {
+declare module '@synora-test/core/allure' {
 export type AllureStatus='passed'|'failed'|'broken'|'skipped';
 export interface AllureEvidenceEntry {step?:number;status?:AllureStatus;atMs?:number;durationMs?:number;operation?:string;expected?:string|number|boolean;actual?:string|number|boolean;count?:number;code?:number;category?:string}
 export interface AllureAttachment {kind:'execution-log'|'evidence';entries:AllureEvidenceEntry[]}

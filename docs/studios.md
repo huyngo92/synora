@@ -16,4 +16,4 @@ An optional `SYNORA_STUDIO_WORKSPACE_ROOT` may point to an existing, private dir
 
 Use `npm run studio:all -- --demo` to preview all five together in temporary synthetic project directories. It never executes test scenarios. Stop the processes with Ctrl+C. For a consumer root with separate `api/`, `web/`, `db/`, `master/` and `mobile/` project folders, run `npm run studio:all -- --project <consumer-root>`. An occupied port stops the launcher before starting any Studio; choose `--base-port` for a different contiguous port range.
 
-The `studio/` entrypoint is consistent across packages; underlying server/engine source remains in its own package. Shared UI and assets live in `@synora/studio`. Existing data and credentials are not copied into this repository.
+The `studio/` entrypoint is consistent across packages; underlying server/engine source remains in its own package. Shared UI and assets live in `@synora-test/studio`. Existing data and credentials are not copied into this repository.

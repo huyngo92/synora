@@ -15,7 +15,7 @@ Requirements:
 mkdir master-project
 cd master-project
 npm init -y
-npm install --save-dev @synora/master
+npm install --save-dev @synora-test/master
 mkdir scenarios
 ```
 

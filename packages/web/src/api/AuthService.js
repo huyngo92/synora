@@ -6,7 +6,7 @@ const { BaseService } = require('./BaseService');
  * AuthService — handles authentication and stores tokens for reuse.
  *
  * Usage (in a JS helper):
- *   const { AuthService } = require('@synora/web');
+ *   const { AuthService } = require('@synora-test/web');
  *
  *   const auth = new AuthService(context, 'https://api.example.com');
  *   await auth.login('/auth/login', { username: 'admin', password: 'secret' });

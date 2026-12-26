@@ -5,9 +5,9 @@ const release=path.resolve(process.argv[2]||'');
 if(!process.argv[2])throw Error('Supply the exact candidate directory');
 const rows=JSON.parse(fs.readFileSync(path.join(release,'manifest.json'),'utf8'));
 const names=['core','studio','api','web','db','mobile','master','mcp'];
-if(rows.length!==names.length||!names.every(n=>rows.some(r=>r.name==='@synora/'+n)))throw Error('Unexpected package set');
+if(rows.length!==names.length||!names.every(n=>rows.some(r=>r.name==='@synora-test/'+n)))throw Error('Unexpected package set');
 const files=rows.map(r=>{
-  if(!/^synora-[a-z]+-[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?\.tgz$/.test(r.filename))throw Error('Unsafe name');
+  if(!/^synora-test-[a-z]+-[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?\.tgz$/.test(r.filename))throw Error('Unsafe name');
   const f=path.join(release,r.filename);
   const sri='sha512-'+crypto.createHash('sha512').update(fs.readFileSync(f)).digest('base64');
   if(sri!==r.integrity)throw Error('Tarball integrity mismatch');
@@ -19,9 +19,9 @@ try{
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
   run('npm',['install','--ignore-scripts',process.argv.includes('--offline')?'--offline':'--prefer-offline','--no-audit','--no-fund',...files]);
   for (const name of ['api','db','mobile','master','web','mcp']) {
-    const pkg=JSON.parse(fs.readFileSync(path.join(dir,'node_modules','@synora',name,'package.json')));
+    const pkg=JSON.parse(fs.readFileSync(path.join(dir,'node_modules','@synora-test',name,'package.json')));
     const bin=pkg.bin['synora-'+name];
-    if(!bin||!fs.statSync(path.join(dir,'node_modules','@synora',name,bin)).isFile())throw Error('Missing installed bin');
+    if(!bin||!fs.statSync(path.join(dir,'node_modules','@synora-test',name,bin)).isFile())throw Error('Missing installed bin');
   }
   for(const e of ['api','web','db','master','mobile'])fs.mkdirSync(path.join(dir,e));
   const smoke=path.join(dir,'smoke.mjs');
@@ -35,7 +35,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 const c=new Client({name:'release-smoke',version:'1.0.0'});
 try {
- await c.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora/mcp/bin/synora-mcp.js','--project',process.cwd(),'--allow-write']}));
+ await c.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora-test/mcp/bin/synora-mcp.js','--project',process.cwd(),'--allow-write']}));
  const {tools}=await c.listTools();
  for(const e of ['api','web','db','master','mobile']) {
  assert.ok(tools.some(t=>t.name.startsWith(e+'_')&&t.annotations.readOnlyHint),e+' discovery');
@@ -47,7 +47,7 @@ const policy=path.join(process.cwd(),'synora.ai.local.json');
 fs.writeFileSync(policy,JSON.stringify({version:1,projectRoot:process.cwd(),environment:'synthetic',approvedTestEnvironment:true,engines:{master:{enabled:true}}}),{mode:0o600});
 const ctl=new Client({name:'release-control-smoke',version:'1.0.0'});
 try {
- await ctl.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora/mcp/bin/synora-mcp.js','--project',process.cwd(),'--test-record','--policy',policy]}));
+ await ctl.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora-test/mcp/bin/synora-mcp.js','--project',process.cwd(),'--test-record','--policy',policy]}));
  const {tools}=await ctl.listTools();
  assert.ok(tools.some(t=>t.name==='ai_control_status'));
  for(const e of ['api','web','db','master','mobile']) {
@@ -75,7 +75,7 @@ const fullEngines=Object.fromEntries(['api','web','db','master','mobile'].map((e
 fs.writeFileSync(fullPolicy,JSON.stringify({version:1,projectRoot:process.cwd(),environment:'synthetic',approvedTestEnvironment:true,fullAccessApproved:true,allConfiguredTargetsAreTest:true,maxRuns:1,engines:fullEngines}),{mode:0o600});
 const full=new Client({name:'release-full-smoke',version:'1.0.0'});
 try {
- await full.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora/mcp/bin/synora-mcp.js','--project',process.cwd(),'--mode','full-access','--policy',fullPolicy]}));
+ await full.connect(new StdioClientTransport({command:process.execPath,args:['node_modules/@synora-test/mcp/bin/synora-mcp.js','--project',process.cwd(),'--mode','full-access','--policy',fullPolicy]}));
  const {tools}=await full.listTools();
  for(const e of ['api','web','db','master','mobile'])assert.ok(tools.some(t=>t.name===e+'_full_run'),e+' full provider');
  const result=await full.callTool({name:'ai_control_status',arguments:{}});
@@ -87,7 +87,7 @@ const socket=net.createServer();
 await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',resolve)});
 const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
 const {SYNORA_AI_FULL_POLICY,...cleanEnv}=process.env;
-const child=spawn(process.execPath,['node_modules/@synora/web/studio/index.js','--port',String(port)],{env:{...cleanEnv,SYNORA_STUDIO_WORKSPACE_ROOT:starter},stdio:'pipe'});
+const child=spawn(process.execPath,['node_modules/@synora-test/web/studio/index.js','--port',String(port)],{env:{...cleanEnv,SYNORA_STUDIO_WORKSPACE_ROOT:starter},stdio:'pipe'});
 let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);
 try {
  let identity;

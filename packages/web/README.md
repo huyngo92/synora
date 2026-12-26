@@ -3,7 +3,7 @@
 YAML-first Playwright web test automation, browser recorder, parallel suites and local Web Studio.
 
 ```sh
-npm install -D @synora/web
+npm install -D @synora-test/web
 npx synora-web install chromium
 npx synora-web studio --project .
 ```

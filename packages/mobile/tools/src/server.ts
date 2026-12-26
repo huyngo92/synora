@@ -98,9 +98,9 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
     next();
   });
   app.use(express.json({limit:'512kb'}));
-  app.use('/api/ai/full',require('@synora/core/ai-full').createAiFullGuard({engine:'mobile',projectRoot:ROOT}));
+  app.use('/api/ai/full',require('@synora-test/core/ai-full').createAiFullGuard({engine:'mobile',projectRoot:ROOT}));
   registerWirelessAdb(app);
-  require('@synora/studio').mountStudio(app,{project:ROOT,toolLabel:'Mobile Studio',engineLabel:'Appium'});
+  require('@synora-test/studio').mountStudio(app,{project:ROOT,toolLabel:'Mobile Studio',engineLabel:'Appium'});
   app.use('/brand',express.static(studioAssets()));
   // Same shared runner route as the API, Web and Database tools.
   app.use('/synora-ui',express.static(studioAssets()));
@@ -443,7 +443,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
       getEnvironment(body.env);scopeFingerprint=scope.fingerprint;
       const port=req.socket.localPort,token=req.get('x-synora-ai-token');
       scopeCheck=()=>{try{
-        const verified=require('@synora/core/ai-full').verifyAiFullPermission({engine:'mobile',projectRoot:ROOT,port,token});
+        const verified=require('@synora-test/core/ai-full').verifyAiFullPermission({engine:'mobile',projectRoot:ROOT,port,token});
         return scopedPolicy(verified.enginePolicy).fingerprint===scope.fingerprint;
       }catch{return false;}};
       if(!scopeCheck())throw new Error('AI Full Access approval revoked');

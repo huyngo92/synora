@@ -26,7 +26,7 @@ consumer-project/
     └── db/
         └── reports/        # generated local history, logs and reports; git-ignore
 
-@synora/db/
+@synora-test/db/
 ├── bin/synora-db.js         # CLI entry point
 ├── studio/index.js         # Studio entry point
 ├── src/
@@ -42,7 +42,7 @@ consumer-project/
 
 ## Setup and run
 
-1. Install Node.js ≥ 22.18 and the npm package `@synora/db`. Install your required optional DB driver if it is not available.
+1. Install Node.js ≥ 22.18 and the npm package `@synora-test/db`. Install your required optional DB driver if it is not available.
 2. Create a consumer project with explicit aliases and environment variable mappings as described in [Configuration](CONFIGURATION.md). Use different aliases (or separate projects) for distinct test environments; suite tags are metadata, not automatic credential switching.
 3. Create one SQL file per logical test; where possible specify the expected row count. Use paired data for repeated input variants. Keep suite entries ordered and declare ownership.
 4. Run `npx synora-db doctor --project .` for an offline config/discovery check. The command checks whether environment variables are present without printing their values; it does not test database connectivity.

@@ -18,7 +18,7 @@ async function prepare(t){
   fs.writeFileSync(path.join(dir,'environments','synthetic.bru'),'vars {\n  baseUrl: http://127.0.0.1:1\n}\n');
   fs.writeFileSync(path.join(dir,'environments','other.bru'),'vars {\n  baseUrl: http://127.0.0.1:1\n}\n');
   const collectionId=Buffer.from('automation/demo').toString('base64url');
-  const {createFullTools}=await import('@synora/api/mcp/full');
+  const {createFullTools}=await import('@synora-test/api/mcp/full');
   return {root,dir,collectionId,createFullTools};
 }
 async function listen(t,server){

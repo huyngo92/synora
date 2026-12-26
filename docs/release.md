@@ -45,19 +45,26 @@ If the folder already has Git history, skip initialization and inspect the exist
 In Settings → Environments create `npm-release`, restrict to main, and add required reviewers where available. Add the repository Actions secret `SYNORA_RELEASE_DENYLIST` with the private JSON (never in Git). The build job uses it to scan before uploading the sanitized candidate artifact; the protected publish job scans the downloaded bytes again. Only the publish job receives OIDC permission. Review every workflow change before approval. Configure trusted publishers in npm for each package using the exact GitHub owner/repository, workflow filename `npm-release.yml` and environment `npm-release`. See [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) and [GitHub publishing guide](https://docs.github.com/en/actions/tutorials/publish-packages/publish-nodejs-packages).
 
 ### First registry release
-Trusted publishing usually requires an existing package. For each new package, review the exact local scanned tarball and publish it initially with your authorized npm identity and 2FA; use `npm publish <exact-tarball> --access public --ignore-scripts`. Order: core → studio → api → web → db → mobile → master → mcp. Do not use a broad long-lived token. Configure OIDC for each existing package immediately after first release. If a scope/version is already taken, stop and verify ownership and the existing artifact. There is no automatic first-release bypass.
+Trusted publishing usually requires an existing package. Confirm that your npm identity has publishing rights in the `synora-test` organization (`npm org ls synora-test`). Review the exact scanned tarballs. With npm CLI 11.15 or later, use staged publishing for review before release:
+
+```sh
+npm stage publish <exact-tarball> --access public --tag latest --ignore-scripts
+npm stage list
+```
+
+Approve with 2FA in npm or use `npm stage approve <stage-id>`. Alternatively, publish directly with `npm publish <exact-tarball> --access public --ignore-scripts` after reviewing the files and confirming public release. Order: core → studio → api → web → db → mobile → master → mcp. Do not use a broad long-lived token. Configure OIDC for each existing package immediately after first release. If a scope/version is already taken, stop and verify ownership and the existing artifact. There is no automatic first-release bypass.
 
 ### Subsequent releases
-Choose a new shared stable version in root and all eight package manifests, update all `@synora/*` dependency pins to the same version, regenerate the lockfile, commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
+Choose a new shared stable version in root and all eight package manifests, update all `@synora-test/*` dependency pins and the Master health and MCP server version strings to the same version, regenerate the lockfile, commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
 
 The registry is not transactional: if publication fails partway, check the published versions. A retry only skips a package with matching dist.integrity; mismatched existing versions abort before uploads. Do not overwrite or unpublish existing versions. OIDC credentials are generated for the authorized release job; no npm token is committed.
 
 ## Verify release
 
 ```sh
-npm view @synora/web version
-npm view @synora/mcp version
-npm install -D @synora/web @synora/mcp
+npm view @synora-test/web version
+npm view @synora-test/mcp version
+npm install -D @synora-test/web @synora-test/mcp
 npx --no-install synora-web --help
 npx --no-install synora-mcp --help
 ```

@@ -5,7 +5,7 @@ Local-first mobile automation and device studio for Android and iOS. Compose YAM
 Requires Node.js 22.18+ and an Appium-capable host.
 
 ```sh
-npm install --save-dev @synora/mobile
+npm install --save-dev @synora-test/mobile
 npx synora-mobile doctor --project .
 npx synora-mobile studio --project . --port 7737
 ```

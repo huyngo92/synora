@@ -53,7 +53,7 @@ test('Master Full guarded Studio: exact environment/hash, own receipts, native l
  const request=async(method,route,body)=>{const r=await requestRaw(method,route,body);if(!r.ok)throw Error('request rejected '+r.status);return r.json()};
  assert.equal((await requestRaw('POST','/api/ai/full/list',{environment:'synthetic'},'0'.repeat(64))).status,403);
  assert.equal((await requestRaw('POST','/api/ai/full/list',{environment:'prod'})).status,400);
- const {createFullTools}=await import('@synora/master/mcp/full');
+ const {createFullTools}=await import('@synora-test/master/mcp/full');
  const tools=Object.fromEntries(createFullTools({projectRoot:project,policy:{enabled:true,studioOrigin:origin,environment:'synthetic',aiToken:masterToken,isolatedWorkflowProjectApproved:true,maxChildRuns:1},request}).map(x=>[x.name,x.handler]));
  const list=await tools.master_full_list({});
  assert.deepEqual(list.scenarios.map(x=>x.file).sort(),['child.yml','http.yml','local.yml','slow.yml']);

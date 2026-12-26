@@ -55,7 +55,7 @@ export function checkedMasterPolicy(p:unknown,envelope:unknown):MasterAiPolicy {
      typeof p.studioOrigin!=='string'||typeof p.aiToken!=='string'||!(/^[a-f0-9]{64}$/).test(p.aiToken)||!isObj(envelope))throw Error('Invalid Master policy');
   const approvedDigest=createHash('sha256').update(JSON.stringify(envelope)).digest('hex');
   const port=Number(p.studioOrigin.split(':').at(-1)),token=p.aiToken;
-  const {verifyAiFullPermission}=require('@synora/core/ai-full');
+  const {verifyAiFullPermission}=require('@synora-test/core/ai-full');
   const current=()=>{
     const snapshot=verifyAiFullPermission({engine:'master',projectRoot:MASTER_DIR,port,token});
     if(createHash('sha256').update(JSON.stringify(snapshot.policy)).digest('hex')!==approvedDigest)throw Error('Master Full Access policy changed');

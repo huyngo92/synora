@@ -26,7 +26,7 @@ const fmtTime = (iso?: string) => {
   return isNaN(d.getTime()) ? '—' : `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
 
-const BRAND_DIR = require('@synora/studio').assetDir;
+const BRAND_DIR = require('@synora-test/studio').assetDir;
 let brandCache: { logo: string; theme: string; css: string } | null = null;
 function brand() {
   if (brandCache) return brandCache;
@@ -68,7 +68,7 @@ function stepRow(s: StepResult, i: number): string {
 
 export function renderReport(run: RunRecord): string {
   const base=brand();
-  const {readBranding,brandingLogo}=require('@synora/core/config');
+  const {readBranding,brandingLogo}=require('@synora-test/core/config');
   const b=readBranding(); const custom=brandingLogo(b);const logo=custom?'data:'+custom.type+';base64,'+custom.bytes.toString('base64'):base.logo;
   const {theme}=base;
   const fontCss=fs.readFileSync(path.join(BRAND_DIR,'synora-studio-fonts.css'),'utf8').replace(/url\('\.\/fonts\/([a-z0-9-]+\.woff2)'\)/gi,(_:string,name:string)=>"url('data:font/woff2;base64,"+fs.readFileSync(path.join(BRAND_DIR,'fonts',name)).toString('base64')+"')");

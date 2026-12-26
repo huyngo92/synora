@@ -7,7 +7,7 @@ Run and inspect Bruno API collections from a local testing studio. Supports envi
 Requirements: Node.js 22.18+ and Bruno CLI 3.x.
 
 ```sh
-npm install -D @synora/api @usebruno/cli
+npm install -D @synora-test/api @usebruno/cli
 npx synora-api doctor --project .
 npx synora-api studio --project . --port 7733
 ```

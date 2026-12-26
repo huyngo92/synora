@@ -4,7 +4,7 @@ async function fixture(t){
   const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'api-trial-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const {createTools}=await import('../mcp/tools.js');
-  const {trial}=await import('@synora/api/mcp/trial');
+  const {trial}=await import('@synora-test/api/mcp/trial');
   const tools=createTools({projectRoot:root});
   const collectionId=tools.find(x=>x.name==='api_create_collection').handler({directory:'automation/demo',name:'Demo'}).id;
   const received=[];

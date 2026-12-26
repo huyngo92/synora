@@ -7,7 +7,7 @@ Orchestrate API, web, database and mobile tests with YAML workflows, data depend
 Requires Node.js 22.18 or later.
 
 ```sh
-npm install --save-dev @synora/master
+npm install --save-dev @synora-test/master
 npx synora-master studio --project .
 ```
 

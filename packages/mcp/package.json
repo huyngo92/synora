@@ -1,6 +1,6 @@
 {
-  "name": "@synora/mcp",
-  "version": "2.0.0",
+  "name": "@synora-test/mcp",
+  "version": "1.0.0",
   "description": "Local Model Context Protocol gateway for Synora test authoring",
   "type": "module",
   "license": "UNLICENSED",
@@ -21,11 +21,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
-    "@synora/api": "2.0.0",
-    "@synora/db": "2.0.0",
-    "@synora/master": "2.0.0",
-    "@synora/mobile": "2.0.0",
-    "@synora/web": "2.0.0",
+    "@synora-test/api": "1.0.0",
+    "@synora-test/db": "1.0.0",
+    "@synora-test/master": "1.0.0",
+    "@synora-test/mobile": "1.0.0",
+    "@synora-test/web": "1.0.0",
     "ajv": "8.20.0"
   },
   "repository": {

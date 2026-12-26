@@ -3,7 +3,7 @@
 Run SQL validation, seed and comparison suites through a local Studio or CLI.
 
 ```sh
-npm install -D @synora/db
+npm install -D @synora-test/db
 npx synora-db doctor --project .
 npx synora-db studio --project . --port 7735
 ```

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {load} from 'js-yaml';
 import type {RunRecord} from './types';
-import {AllureCase,AllureStatus,AllureEvidenceEntry,writeAllure,allureReady,generateAllure} from '@synora/core/allure';
+import {AllureCase,AllureStatus,AllureEvidenceEntry,writeAllure,allureReady,generateAllure} from '@synora-test/core/allure';
 function safeLabel(v:unknown){return typeof v==='string'&&v.length<=100&&/^[\p{L}\p{N}][\p{L}\p{N} .,&()_-]*$/u.test(v)&&!/[0-9]{4,}|PRIVATE|SECRET|PASSWORD|TOKEN|CREDENTIAL|SENTINEL|OTP|BEARER|AUTHORIZATION/i.test(v)?v:undefined;}
 function sourceDefinition(root:string|undefined,run:RunRecord){if(!root||!run.scenarioFile||!/^[-A-Za-z0-9_.]+\.ya?ml$/i.test(run.scenarioFile))return;const f=path.join(root,'scenarios',run.scenarioFile);try{const st=fs.lstatSync(f);if(!st.isFile()||st.nlink!==1||st.size>1024*1024||path.dirname(fs.realpathSync(f))!==fs.realpathSync(path.join(root,'scenarios')))return;const q=load(fs.readFileSync(f,'utf8'),{json:false}) as any;if(q?.name!==run.scenarioName||!Array.isArray(q.steps))return;return q;}catch{return;}}
 const toolLabels:Record<string,string>={api:'API',web:'WEB',database:'DB',mobile:'MOBILE',shell:'SHELL',http:'HTTP',wait:'WAIT',set:'SET'};

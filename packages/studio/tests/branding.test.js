@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {readBranding,brandingScript}=require('@synora/core/config');
+const {readBranding,brandingScript}=require('@synora-test/core/config');
 const {assetDir}=require('../src');
 test('generic brand has no private data; custom tool label and project logo are constrained',()=>{
  const t=fs.mkdtempSync(path.join(os.tmpdir(),'synora-brand-'));

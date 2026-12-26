@@ -1,6 +1,6 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs');
-const {readBranding,brandingLogo,brandingScript}=require('@synora/core/config');
+const {readBranding,brandingLogo,brandingScript}=require('@synora-test/core/config');
 const assetDir=path.resolve(__dirname,'../public');
 function mountStudio(app,{project=process.cwd(),branding=readBranding(project),runnerHtml,toolLabel='Studio',engineLabel='Synora'}={}){
  // Mount only known package assets; caller installs its loopback guard first.
