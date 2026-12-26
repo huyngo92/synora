@@ -17,7 +17,7 @@ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-install-
 const run=(cmd,args)=>{const p=spawnSync(cmd,args,{cwd:dir,stdio:'inherit',timeout:180000});if(p.status!==0)throw Error('Clean consumer smoke failed: '+cmd);};
 try{
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
-  run('npm',['install','--ignore-scripts','--offline','--no-audit','--no-fund',...files]);
+  run('npm',['install','--ignore-scripts',process.argv.includes('--offline')?'--offline':'--prefer-offline','--no-audit','--no-fund',...files]);
   for (const name of ['api','db','mobile','master','web','mcp']) {
     const pkg=JSON.parse(fs.readFileSync(path.join(dir,'node_modules','@synora',name,'package.json')));
     const bin=pkg.bin['synora-'+name];

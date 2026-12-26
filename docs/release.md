@@ -14,6 +14,7 @@ npm run test:studios
 python3 scripts/scan-source.py
 npm run check:release
 node scripts/verify-install.cjs artifacts/release-REPLACE_WITH_ACTUAL
+# Optional for a fully populated local npm cache: append --offline
 ```
 
 Configure a **private** denylist at `.local/release-scan.json` (git ignored) with a JSON `patterns` array of restricted names, domains, paths and identifiers. Do not paste private terms into public documentation or workflow files. Review all flagged files without exposing their contents; never distribute quarantined packages. Review screenshot pixels manually; text scanning does not OCR images. The scan does not guarantee that all secrets or proprietary material are absent.
