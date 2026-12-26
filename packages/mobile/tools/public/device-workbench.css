@@ -1,0 +1,335 @@
+/* Device Lab data-dense workbench: inventory + selected-device inspector.
+   Scoped to Mobile; no permanent navigation sidebar, no decorative status rails. */
+.mobile-runner .lab-page{--lab-gap:12px;--lab-control:var(--control-border,#75869b);display:flex;flex-direction:column;gap:var(--lab-gap);min-width:0;position:relative}
+.mobile-runner .lab-page .page-head{margin:0;align-items:center;gap:10px}
+.mobile-runner .lab-page .page-sub{margin:2px 0 0}
+.mobile-runner .lab-page .lab-stats{margin:0;grid-template-columns:repeat(7,minmax(0,1fr))}
+.mobile-runner .lab-page .lab-metric{padding:9px 12px;gap:2px}
+.mobile-runner .lab-page .lab-number{font-size:20px}
+.mobile-runner .lab-page .lab-batch{margin:0;min-width:0}
+.mobile-runner .lab-batch>.panel-hd{padding:10px 14px}
+.mobile-runner .lab-batch>.panel-bd{padding:10px 14px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.2fr);gap:8px 12px;align-items:start}
+.mobile-runner .lab-batch .lab-controls{grid-template-columns:minmax(0,1.8fr) minmax(0,.8fr) minmax(0,1.4fr);gap:8px}
+.mobile-runner .lab-batch .lab-preflight,.mobile-runner .lab-batch .lab-checklist-details{grid-column:1/-1}
+.mobile-runner .lab-batch .lab-account-select:empty{display:none}
+.mobile-runner .lab-batch .lab-account-select .sr-note{margin:4px 0;font-size:12px;line-height:1.4}
+.mobile-runner .lab-batch label.sr-note{margin:0;align-self:center;grid-column:1/-1}
+.mobile-runner .lab-preflight{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;border-top:1px solid var(--border);padding-top:7px}
+.mobile-runner .lab-preflight .sr-note{margin:0}
+.mobile-runner .lab-checklist-details{border-top:1px solid var(--border);padding-top:6px;min-width:0}
+.mobile-runner .lab-checklist-details summary,.mobile-runner .lab-wireless-drawer>summary{font-weight:600;color:var(--ink);cursor:pointer;padding:7px 0;min-height:36px}
+.mobile-runner .lab-checklist-details .mobile-suite-cases{margin:8px 0 0}
+.mobile-runner .lab-checklist-details .msc-list{max-height:min(360px,45dvh)}
+.mobile-runner .lab-workbench{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
+.mobile-runner .lab-inventory-pane,.mobile-runner .lab-command-pane{min-width:0;display:block}
+.mobile-runner .lab-section-head{margin:0 0 7px}
+.mobile-runner .lab-discovery-bar{padding:10px!important;margin:0 0 9px!important}
+.mobile-runner .lab-inventory-filters{grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.mobile-runner .lab-inventory-filters>button{grid-column:1/-1;justify-self:start}
+.mobile-runner .lab-inventory-filters input,.mobile-runner .lab-inventory-filters select{width:100%;min-width:0;border-color:var(--lab-control)}
+.mobile-runner .lab-inventory-actions{margin-top:8px;gap:6px}
+.mobile-runner .lab-grid{gap:8px}
+.mobile-runner .lab-list{grid-template-columns:minmax(0,1fr);border:1px solid var(--border);border-radius:var(--radius);gap:0;background:var(--surface)}
+.mobile-runner .lab-list .lab-device{border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0!important;background:transparent;box-shadow:none;min-width:0}
+.mobile-runner .lab-list .lab-device:last-child{border-bottom:0}
+.mobile-runner .lab-list .lab-device.is-selected{background:var(--brand-soft)}
+.mobile-runner .lab-list .lab-device.is-inspected{outline:2px solid var(--brand);outline-offset:-2px;border-radius:var(--radius)}
+.mobile-runner .lab-list .lab-device>.panel-hd{border:0;padding:8px 10px;align-items:start;justify-content:space-between;gap:10px}
+.mobile-runner .lab-list .lab-device>.panel-bd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:0 10px 10px}
+.mobile-runner .lab-list .lab-device .lab-device-meta{margin:0;min-width:0;font-size:13px}
+.mobile-runner .lab-list .lab-device .lab-tags,.mobile-runner .lab-list .lab-device:not(.lab-new-device)>.panel-bd>.sr-note{display:none}
+.mobile-runner .lab-list .lab-device .lab-current-progress{grid-column:1/-1}
+.mobile-runner .lab-list .lab-device .lab-current-progress:empty{display:none}
+.mobile-runner .lab-list .lab-device>.panel-bd>.toolbar:not(.lab-tags){grid-column:auto;justify-content:flex-end;gap:4px;flex-wrap:wrap}
+.mobile-runner .lab-device-open{border:0;background:transparent;color:var(--brand);font:600 14px/1.4 var(--font-sans);padding:4px 2px;border-radius:4px;cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.mobile-runner .lab-device-open:hover{text-decoration:underline}
+.mobile-runner .lab-device-open:focus-visible,.mobile-runner .lab-detail-tab:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.mobile-runner .lab-device .lab-device-open[aria-pressed="true"]{color:var(--ink)}
+.mobile-runner .lab-list .lab-new-device>.panel-bd{grid-template-columns:1fr}
+.mobile-runner .lab-list .lab-new-device>.panel-bd>.lab-enroll-form{grid-column:1/-1}
+.mobile-runner .lab-list .lab-new-device>.panel-bd>.sr-note{grid-column:1/-1}
+.mobile-runner .lab-extra-grid{padding:0;border:0}
+.mobile-runner .lab-command-pane{position:sticky;top:8px}
+.mobile-runner .lab-device-detail{margin:0;min-width:0}
+.mobile-runner .lab-device-detail>.panel-hd{gap:8px;min-width:0;flex-wrap:wrap}
+.mobile-runner .lab-device-detail>.panel-hd .panel-title{overflow-wrap:anywhere}
+.mobile-runner .lab-detail-tabs{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--border);padding:8px 10px}
+.mobile-runner .lab-detail-tab{min-height:34px!important;font-size:12.5px;flex:1 1 auto}
+.mobile-runner .lab-detail-tab[aria-selected="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+.mobile-runner .lab-detail-pane[hidden],.mobile-runner .lab-device-detail>[role=tabpanel][hidden],.mobile-runner .lab-checklist-details[hidden]{display:none!important}
+.mobile-runner .lab-detail-pane{padding:12px}
+.mobile-runner .lab-device-detail>[role=tabpanel].panel{margin:0;border:none;border-radius:0;box-shadow:none}
+.mobile-runner .lab-device-detail>[role=tabpanel].panel>.panel-hd{padding:10px 12px}
+.mobile-runner .lab-device-detail>[role=tabpanel].panel>.panel-bd{padding:10px 12px}
+.mobile-runner .lab-detail-meta .lab-tags{display:flex;flex-wrap:wrap;gap:5px}
+.mobile-runner .lab-detail-device-meta{font-weight:600;color:var(--ink);margin-bottom:7px;overflow-wrap:anywhere}
+.mobile-runner .lab-detail-meta .sr-note{overflow-wrap:anywhere}
+.mobile-runner .lab-detail-preview .lab-preview{margin-top:8px;min-height:160px;max-height:52dvh;overflow:auto}
+.mobile-runner .lab-detail-preview .lab-preview img{max-height:min(44dvh,430px)}
+.mobile-runner .lab-detail-preview .lab-detail-preview-control{margin-bottom:8px}
+.mobile-runner .lab-device-detail .lab-log{height:min(40dvh,340px);min-height:160px}
+.mobile-runner .lab-device-detail .lab-session-list{max-height:min(48dvh,440px);overflow:auto}
+.mobile-runner .lab-device-detail .lab-session-row{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.mobile-runner .lab-device-detail .lab-session-row:first-child{padding-top:0}
+.mobile-runner .lab-wireless-drawer{margin:10px 0 0;padding:6px 12px}
+.mobile-runner .lab-wireless-drawer .lab-wireless{margin:0 0 8px}
+.mobile-runner .lab-launch-bar{position:fixed;inset-inline:28px;bottom:env(safe-area-inset-bottom,0px);z-index:20;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:0 -4px 18px rgba(15,30,50,.08);display:flex;gap:12px;align-items:center;padding:10px 14px;min-width:0}
+.mobile-runner .lab-launch-context{flex:1 1 auto;min-width:0}
+.mobile-runner .lab-launch-context strong{font-size:14px;overflow-wrap:anywhere;display:block}
+.mobile-runner .lab-run-summary{margin:2px 0;font-size:12px;overflow-wrap:anywhere}
+.mobile-runner .lab-launch-bar>.btn{flex:none;min-height:44px}
+.mobile-runner .lab-selection-delta{border:1px solid var(--lab-control);border-radius:6px;padding:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.mobile-runner .lab-selection-delta[hidden]{display:none}
+.mobile-runner .lab-selection-delta p{flex:1 1 200px;margin:0}
+@media(max-width:1100px){
+ .mobile-runner .lab-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .mobile-runner .lab-workbench{grid-template-columns:minmax(0,1fr)}
+ .mobile-runner .lab-command-pane{position:static}
+ .mobile-runner .lab-batch>.panel-bd{grid-template-columns:1fr}
+ .mobile-runner .lab-batch .lab-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mobile-runner .lab-device-detail{scroll-margin:12px 0 110px}
+}
+@media(max-width:600px){
+ .mobile-runner .lab-page{gap:9px}
+ .mobile-runner .lab-page .lab-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mobile-runner .lab-page .lab-metric{padding:7px 8px}
+ .mobile-runner .lab-page .lab-metric .sr-note{font-size:11px}
+ .mobile-runner .lab-page .lab-number{font-size:17px}
+ .mobile-runner .lab-batch .lab-controls,.mobile-runner .lab-inventory-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .mobile-runner .lab-batch .lab-controls>div:first-child,.mobile-runner .lab-inventory-filters>div:first-child{grid-column:1/-1}
+ .mobile-runner .lab-list .lab-device>.panel-bd{grid-template-columns:minmax(0,1fr)}
+ .mobile-runner .lab-list .lab-device>.panel-bd>.toolbar:not(.lab-tags){justify-content:flex-start}
+ .mobile-runner .lab-device-open,.mobile-runner .lab-detail-tab,.mobile-runner .lab-wireless-drawer>summary,.mobile-runner .lab-checklist-details>summary{min-height:44px!important}
+ .mobile-runner .lab-page :is(input:not([type=checkbox]),select){font-size:16px}
+ .mobile-runner .lab-launch-bar{align-items:stretch;flex-direction:column;padding:8px;gap:6px;bottom:0}
+ .mobile-runner .lab-launch-context strong{font-size:13px}
+ .mobile-runner .lab-run-summary{font-size:12px;max-height:64px;overflow:auto}
+ .mobile-runner .lab-launch-bar>.btn{width:100%;min-height:44px}
+ .mobile-runner .lab-selection-delta{max-height:150px;overflow:auto}
+}
+
+@media(max-width:600px){.mobile-runner .lab-launch-context strong{max-height:42px;overflow:auto}.mobile-runner .lab-launch-bar .lab-selection-delta .btn{min-height:44px}.mobile-runner .lab-page .lab-device .panel-hd input[type=checkbox]{width:24px;height:24px}.mobile-runner .lab-device-open{padding-right:8px}}
+
+.mobile-runner .lab-device-pick{display:grid;place-items:center;flex:0 0 auto;width:36px;min-height:36px;cursor:pointer;border-radius:5px}
+.mobile-runner .lab-device-pick:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+@media(any-pointer:coarse),(max-width:600px){.mobile-runner .lab-device-pick{width:44px;min-height:44px}}
+
+/* Fixed viewport execution bar; a ResizeObserver reserves the actual dock height
+   in the content flow, including wrapped messages and reconfirmation controls. */
+.mobile-runner .lab-launch-space{min-height:66px;pointer-events:none;flex:none}
+.mobile-runner .lab-launch-bar{max-height:45dvh;overflow:auto}
+.mobile-runner .lab-page :is(button,input,select,a):focus-visible{scroll-margin-bottom:calc(var(--lab-launch-height,100px) + 12px)}
+@media(max-width:1100px){.mobile-runner .lab-launch-bar{inset-inline:20px}}
+@media(max-width:600px){.mobile-runner .lab-launch-bar{inset-inline:12px;bottom:env(safe-area-inset-bottom,0px)}.mobile-runner .lab-launch-space{min-height:96px}}
+
+/* QC OneHub Legacy — independent metric cards, corporate-blue underline,
+   fixed-dark run dock, and table-style inventory. Device Lab only. */
+.mobile-runner .lab-page .lab-stats{border:0;border-radius:0;overflow:visible;background:transparent;gap:8px;grid-template-columns:repeat(7,minmax(0,1fr))}
+.mobile-runner .lab-page .lab-metric{position:relative;padding:12px 12px 11px;border:1px solid var(--border);border-radius:6px;background:var(--surface);box-shadow:var(--shadow-sm,0 1px 2px rgba(10,10,11,.04));overflow:hidden;gap:4px}
+.mobile-runner .lab-page .lab-metric::after{content:"";position:absolute;bottom:0;inset-inline:0;height:2px;background:var(--brand);transform:scaleX(0);transform-origin:left;transition:transform 150ms ease}
+.mobile-runner .lab-page .lab-metric:hover{box-shadow:var(--shadow,0 1px 3px rgba(10,10,11,.06));transform:none}
+.mobile-runner .lab-page .lab-metric:hover::after{transform:scaleX(1)}
+.mobile-runner .lab-page .lab-metric-label{font:700 10px/1.35 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);overflow-wrap:anywhere}
+.mobile-runner .lab-page .lab-number{font:700 clamp(22px,2vw,30px)/1.15 var(--font-sans);letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.mobile-runner .lab-page .lab-metric-caption{font:500 11px/1.35 var(--font-sans);color:var(--muted);overflow-wrap:anywhere}
+.mobile-runner .lab-page .lab-stats[data-fresh=false] .lab-number{color:var(--dim)}
+.mobile-runner .lab-workbench{grid-template-columns:minmax(0,1.85fr) minmax(300px,1.15fr);gap:12px}
+.mobile-runner .lab-inventory-panel{padding:0;overflow:hidden}
+.mobile-runner .lab-inventory-panel .lab-section-head{margin:0;border-bottom:1px solid var(--rule,var(--border));padding:10px 12px;background:var(--surface)}
+.mobile-runner .lab-inventory-panel .lab-section-head .panel-title{font-size:14px}
+.mobile-runner .lab-inventory-panel .lab-discovery-bar{margin:0!important;padding:9px 12px!important;border:0;border-radius:0;border-bottom:1px solid var(--border);box-shadow:none}
+.mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,.9fr)) auto;gap:7px}
+.mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters>button{grid-column:auto;justify-self:end}
+.mobile-runner .lab-inventory-panel .lab-inventory-filters .f-label{font:600 11px/1.3 var(--font-sans);margin-bottom:4px}
+.mobile-runner .lab-inventory-panel .lab-inventory-filters input,.mobile-runner .lab-inventory-panel .lab-inventory-filters select{font-size:12px}
+.mobile-runner .lab-inventory-panel .lab-inventory-grid{border:0;border-radius:0;background:var(--surface);padding:0}
+.mobile-runner .lab-inventory-panel .lab-empty{border:0;border-radius:0;margin:0}
+.mobile-runner .lab-table-head,.mobile-runner .lab-device-brief,.mobile-runner .lab-device-model{display:none}
+.mobile-runner .lab-inventory-panel .lab-profile-device{overflow:hidden}
+.mobile-runner .lab-profile-device .lab-device-name{min-width:0}
+.mobile-runner .lab-profile-device .lab-row-tools .btn{font-size:11.5px;min-height:32px;padding:5px 8px}
+.mobile-runner .lab-detail-tabs{padding:0 10px;gap:3px;background:var(--surface)}
+.mobile-runner .lab-detail-tabs .lab-detail-tab{border:0;border-radius:0;border-bottom:2px solid transparent;box-shadow:none;background:transparent;min-height:38px!important;font:600 12px/1.4 var(--font-sans);padding:7px 10px;flex:0 1 auto}
+.mobile-runner .lab-detail-tabs .lab-detail-tab[aria-selected=true]{color:var(--brand);background:transparent;border-bottom-color:var(--brand)}
+.mobile-runner .lab-detail-tabs .lab-detail-tab:hover{background:var(--brand-soft)}
+.mobile-runner .lab-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px}
+.mobile-runner .lab-detail-fact{min-width:0;padding:9px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:4px}
+.mobile-runner .lab-detail-fact dt{font:700 10px/1.35 var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 5px}
+.mobile-runner .lab-detail-fact dd{font:600 12px/1.5 var(--font-sans);margin:0;overflow-wrap:anywhere;color:var(--ink)}
+.mobile-runner .lab-handoff{border-top:1px solid var(--rule,var(--border));display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:9px;margin-top:9px}
+.mobile-runner .lab-handoff>.sr-note{flex:1 1 180px;margin:0;font-size:12px}
+.mobile-runner .lab-preview-empty{border:1px solid var(--border);border-radius:4px;background:var(--surface-2);padding:20px 12px;margin:5px 0;min-height:90px;display:grid;place-items:center;text-align:center}
+.mobile-runner .lab-preview-empty[hidden]{display:none}
+.mobile-runner .lab-stale-note{border:1px solid var(--warn-border,var(--border));background:var(--warn-soft);color:var(--warn-ink,var(--warn));padding:8px 10px;border-radius:4px;margin-bottom:8px}
+.mobile-runner .lab-launch-bar{background:var(--inverse-bg,#1c1b1d);color:var(--inverse-ink,#fff);border:1px solid var(--inverse-border,#545059);border-top:2px solid #0066b3;box-shadow:var(--shadow-lg,0 12px 32px -8px rgba(10,10,11,.16));border-radius:6px}
+.mobile-runner .lab-launch-bar .lab-run-summary,.mobile-runner .lab-launch-bar .lab-selection-delta .sr-note{color:var(--inverse-muted,#c7c4cb)}
+.mobile-runner .lab-launch-bar .lab-selection-delta{border-color:var(--inverse-border,#545059)}
+.mobile-runner .lab-launch-bar .lab-selection-delta .btn{background:var(--inverse-surface,#28262b);color:var(--inverse-ink,#fff);border-color:var(--inverse-border,#545059)}
+.mobile-runner .lab-launch-bar .btn.primary{background:#0066b3;color:#fff;border-color:#004f8c}
+.mobile-runner .lab-launch-bar .btn.primary:not(:disabled):hover{background:#004f8c}
+.mobile-runner .lab-launch-bar :focus-visible{outline:2px solid #79b8ff;outline-offset:2px}
+.mobile-runner .lab-device-detail .lab-log{background:var(--inverse-bg,#1c1b1d);color:#d8d7dc;border-color:var(--inverse-border,#545059);font:400 12px/1.7 var(--font-mono)}
+@media(min-width:760px){
+ .mobile-runner .lab-inventory-grid.lab-list{--lab-columns:minmax(112px,1.4fr) minmax(73px,.9fr) minmax(80px,1.1fr) minmax(74px,1fr) minmax(74px,.9fr) 48px;display:grid;grid-template-columns:minmax(0,1fr)}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-table-head{display:grid;grid-template-columns:var(--lab-columns);gap:7px;align-items:center;padding:9px 10px;background:var(--surface-2);border-bottom:1px solid var(--border);font:700 9.5px/1.35 var(--font-mono);text-transform:uppercase;letter-spacing:.045em;color:var(--dim)}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-table-head[hidden]{display:none}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device{display:grid;grid-template-columns:var(--lab-columns);grid-template-rows:auto auto auto;gap:5px 7px;min-width:0;align-items:center;padding:9px 10px;border-radius:0}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device[hidden]{display:none!important}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device>.panel-hd,.mobile-runner .lab-inventory-grid.lab-list .lab-profile-device>.panel-bd,.mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-card-title,.mobile-runner .lab-inventory-grid.lab-list .lab-device-brief{display:contents}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-device-name{display:flex;flex-direction:column;gap:3px;grid-column:1;grid-row:1;min-width:0}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-device-open{font:600 13px/1.4 var(--font-sans);padding:2px 0;color:var(--brand);box-shadow:none;min-height:30px}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-model{display:block;font:400 11px/1.4 var(--font-sans);color:var(--muted);overflow-wrap:anywhere}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-device-meta{display:none}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-platform,.mobile-runner .lab-inventory-grid.lab-list .lab-device-connection,.mobile-runner .lab-inventory-grid.lab-list .lab-device-appium{grid-row:1;align-self:center;font:500 12px/1.5 var(--font-sans);color:var(--ink-2);overflow-wrap:anywhere}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-platform{grid-column:2}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-connection{grid-column:3}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-appium{grid-column:4}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-status{grid-column:5;grid-row:1;justify-self:start;min-width:0;overflow-wrap:anywhere}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-device-pick{grid-column:6;grid-row:1;justify-self:center}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-current-progress{grid-column:1/-1;grid-row:2;margin:0}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-row-tools{grid-column:1/-1;grid-row:3;justify-content:flex-end;flex-wrap:wrap;gap:4px;border-top:1px solid var(--rule,var(--border));padding-top:4px;margin-top:2px}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device.is-inspected{outline:none;box-shadow:inset 2px 0 var(--brand);background:var(--brand-soft)}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device.is-selected:not(.is-inspected){background:var(--surface-2)}
+ /* Card hover must not shift table alignment or replace the inspected state. */
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device:hover{transform:none;box-shadow:none}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device.is-inspected:hover{box-shadow:inset 2px 0 var(--brand)}
+}
+@media(max-width:1100px){
+ .mobile-runner .lab-page .lab-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .mobile-runner .lab-workbench{grid-template-columns:1fr}
+ .mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr)) auto}
+}
+@media(max-width:759px){
+ .mobile-runner .lab-page .lab-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .mobile-runner .lab-page .lab-metric{padding:10px 11px}
+ .mobile-runner .lab-page .lab-number{font-size:24px}
+ .mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters>div:first-child,.mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters>button{grid-column:1/-1}
+ .mobile-runner .lab-inventory-panel .lab-discovery-bar .lab-inventory-filters>button{justify-self:stretch}
+ .mobile-runner .lab-inventory-panel .lab-inventory-filters input,.mobile-runner .lab-inventory-panel .lab-inventory-filters select{font-size:16px}
+ .mobile-runner .lab-profile-device .lab-row-tools .btn,.mobile-runner .lab-detail-tabs .lab-detail-tab,.mobile-runner .lab-studio-handoff{min-height:44px!important}
+ .mobile-runner .lab-detail-facts{gap:6px}
+ .mobile-runner .lab-detail-tabs .lab-detail-tab{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){.mobile-runner .lab-page .lab-metric::after{transition:none}}
+
+/* Inventory is the primary Device Lab view, independent from the run config.
+   Keep actual scope in the dock and give configuration a direct head shortcut. */
+.mobile-runner .lab-page #lab-run-configuration{scroll-margin-top:12px}
+.mobile-runner .lab-launch-bar .lab-run-scope{font:600 11px/1.4 var(--font-mono);color:var(--inverse-muted,#c7c4cb);margin:3px 0;overflow-wrap:anywhere}
+@media(max-width:600px){.mobile-runner .lab-launch-bar .lab-run-scope{max-height:34px;overflow:auto}}
+
+/* UIUX Pro Max polish — fewer boxes/copy, stronger scan line and readable dock.
+   Preserve Legacy palette and full-width application geometry. */
+.mobile-runner .lab-page{gap:10px}
+.mobile-runner .lab-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 14px;min-width:0;flex:1 1 auto}
+.mobile-runner .lab-heading .lab-scan-state{font-size:12px;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.mobile-runner .lab-heading .lab-scan-stale{color:var(--warn-ink,var(--warn));font-weight:600}
+.mobile-runner .lab-page .lab-head-tools{gap:6px}
+.mobile-runner .lab-page .lab-head-tools .btn{min-height:34px;padding:6px 10px}
+.mobile-runner .lab-page .lab-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mobile-runner .lab-page .lab-metric{padding:9px 11px;gap:2px;min-height:76px}
+.mobile-runner .lab-page .lab-number{font-size:27px}
+.mobile-runner .lab-page .lab-metric-caption{font-size:11.5px}
+.mobile-runner .lab-page .lab-metric-secondary{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.mobile-runner .lab-page .lab-stats[data-fresh=false] :is(.lab-number,.lab-metric-secondary){color:var(--dim)}
+.mobile-runner .lab-batch>.panel-bd .lab-config-scope,.mobile-runner .lab-batch>.panel-bd .lab-selection-delta,.mobile-runner .lab-batch>.panel-bd .lab-parallel-help{grid-column:1/-1}
+.mobile-runner .lab-config-scope{background:var(--surface-2);border:1px solid var(--border);padding:8px 10px;border-radius:4px}
+.mobile-runner .lab-config-scope .sr-note{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
+.mobile-runner .lab-config-scope .sr-note+.sr-note{margin-top:3px;color:var(--muted)}
+.mobile-runner .lab-batch .lab-selection-delta{background:var(--warn-soft);border-color:var(--warn-border,var(--border));padding:10px}
+.mobile-runner .lab-batch .lab-selection-delta .sr-note{color:var(--warn-ink,var(--ink));flex-basis:250px;margin:0}
+.mobile-runner .lab-parallel-help,.mobile-runner .lab-log-help{margin:0}
+.mobile-runner .lab-inventory-panel .lab-row-tools .btn{min-height:30px;padding:5px 8px}
+.mobile-runner .lab-detail-facts{gap:6px;margin-bottom:6px}
+.mobile-runner .lab-detail-fact{padding:8px 9px}
+.mobile-runner .lab-detail-fact dd{font-size:12px;line-height:1.4}
+.mobile-runner .lab-log-count{font-size:12px;margin:5px 0}
+.mobile-runner .lab-detail-warnings{display:grid;gap:3px;list-style:none;margin:7px 0 0;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);font:400 12px/1.4 var(--font-sans);color:var(--ink-2)}
+.mobile-runner .lab-detail-warnings[hidden]{display:none}
+.mobile-runner .lab-detail-warnings li{padding:0 0 0 12px;position:relative;overflow-wrap:anywhere}
+.mobile-runner .lab-detail-warnings li::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--muted);position:absolute;left:1px;top:7px}
+.mobile-runner .lab-handoff{margin-top:8px;padding-top:8px;align-items:start}
+.mobile-runner .lab-launch-bar{padding:8px 12px;gap:10px}
+.mobile-runner .lab-dock-heading{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;min-width:0}
+.mobile-runner .lab-dock-heading strong{font-size:13px;max-height:none;overflow-wrap:anywhere}
+.mobile-runner .lab-launch-bar .lab-dock-jump{min-height:30px;padding:4px 7px;background:var(--inverse-surface,#28262b);border-color:var(--inverse-border,#545059);color:var(--inverse-ink,#fff);font:600 11.5px/1.3 var(--font-sans)}
+.mobile-runner .lab-launch-bar .lab-dock-jump[hidden],.mobile-runner .lab-launch-bar :is(.lab-run-scope,.lab-run-summary)[hidden]{display:none!important}
+.mobile-runner .lab-launch-bar .lab-run-scope{display:flex;flex-wrap:wrap;gap:2px 8px;max-height:none;overflow:visible;min-width:0;margin:3px 0}
+.mobile-runner .lab-launch-bar .lab-dock-suite{overflow-wrap:anywhere}
+.mobile-runner .lab-launch-bar .lab-dock-env::before,.mobile-runner .lab-launch-bar .lab-dock-dataset::before{content:"· ";color:var(--inverse-muted,#c7c4cb)}
+.mobile-runner .lab-launch-bar .lab-run-summary{max-height:none;overflow:visible;font-size:12px;line-height:1.35;margin:3px 0 0}
+.mobile-runner .lab-launch-bar[data-empty=true] .lab-launch-context strong{min-height:0}
+.mobile-runner .lab-page .lab-inventory-panel .lab-discovery-bar{padding:8px 10px!important}
+.mobile-runner .lab-page .lab-inventory-panel .lab-inventory-actions{margin-top:6px}
+@media(min-width:760px){
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device{padding:7px 10px;grid-template-rows:auto auto;gap:3px 7px}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-device-open{min-height:25px;font-size:13px;line-height:1.3}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-device-name{gap:1px}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-current-progress{grid-row:3}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-row-tools{grid-column:1/-1;grid-row:2;justify-self:stretch;justify-content:flex-end;min-width:0;width:100%;padding:1px 0 0;margin:0;border:0;gap:4px}
+ .mobile-runner .lab-inventory-grid.lab-list .lab-profile-device .lab-row-tools .btn{min-height:28px;padding:4px 8px;line-height:1.25}
+}
+@media(max-width:759px){
+ .mobile-runner .lab-page .lab-heading{display:flex;gap:3px 8px}
+ .mobile-runner .lab-page .lab-head-tools{gap:5px}
+ .mobile-runner .lab-page .lab-head-tools .btn{min-height:44px;padding:6px 9px;font-size:12.5px}
+ .mobile-runner .lab-page .lab-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .mobile-runner .lab-page .lab-metric{min-height:72px;padding:8px 10px}
+ .mobile-runner .lab-page .lab-metric-label{font-size:10.5px}
+ .mobile-runner .lab-page .lab-number{font-size:24px}
+ .mobile-runner .lab-page .lab-metric-caption{font-size:12px}
+ .mobile-runner .lab-profile-device .lab-row-tools .btn,.mobile-runner .lab-launch-bar .lab-dock-jump,.mobile-runner .lab-handoff .btn{min-height:44px!important}
+ .mobile-runner .lab-detail-tabs .lab-detail-tab{padding:7px 9px}
+ .mobile-runner .lab-detail-facts .lab-detail-fact dd,.mobile-runner .lab-detail-warnings{font-size:13px}
+}
+@media(max-width:600px){
+ .mobile-runner .lab-page .page-head{gap:5px;align-items:flex-start}
+ .mobile-runner .lab-page .lab-heading{min-width:0;flex:1 1 100%}
+ .mobile-runner .lab-page .lab-head-tools{width:100%;justify-content:flex-start;flex-wrap:wrap}
+ .mobile-runner .lab-launch-bar{padding:6px 8px;gap:5px;max-height:40dvh}
+ .mobile-runner .lab-launch-bar .lab-dock-heading{gap:4px;justify-content:space-between}
+ .mobile-runner .lab-launch-bar .lab-dock-heading strong{flex:1 1 100px;overflow-wrap:anywhere}
+ .mobile-runner .lab-launch-bar .lab-dock-jump{padding:5px 8px;line-height:1.25}
+ .mobile-runner .lab-launch-bar .lab-run-scope{font-size:11px;margin:2px 0}
+ .mobile-runner .lab-launch-bar .lab-dock-dataset{display:none}
+ .mobile-runner .lab-launch-bar .btn.primary{min-height:44px;white-space:normal}
+ .mobile-runner .lab-launch-bar[data-empty=true]:has(.lab-run-summary[hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(128px,1.25fr);align-items:center}
+ .mobile-runner .lab-launch-bar[data-empty=true]:has(.lab-run-summary[hidden]) .lab-launch-context{min-width:0}
+ .mobile-runner .lab-launch-bar[data-empty=true]:has(.lab-run-summary[hidden])>.btn{width:100%;padding:5px 8px;font-size:12px}
+ .mobile-runner .lab-page .lab-inventory-actions{gap:5px}
+ .mobile-runner .lab-page .lab-inventory-actions .btn{white-space:normal;min-height:44px}
+ .mobile-runner .lab-page .lab-inventory-panel .lab-section-head{flex-wrap:wrap}
+}
+@media(max-width:360px){
+ .mobile-runner .lab-page .lab-head-tools .btn{padding:5px 8px;font-size:12px}
+ .mobile-runner .lab-page .lab-inventory-panel .lab-inventory-filters{grid-template-columns:minmax(0,1fr)}
+ .mobile-runner .lab-page .lab-inventory-panel .lab-inventory-filters>div,.mobile-runner .lab-page .lab-inventory-panel .lab-inventory-filters>button{grid-column:1/-1}
+ .mobile-runner .lab-detail-facts{grid-template-columns:1fr}
+ .mobile-runner .lab-detail-tabs .lab-detail-tab{flex:1 1 calc(50% - 6px)}
+}
+
+
+/* Legacy pipeline-log treatment: fixed tool strip above the scrollable log body. */
+.mobile-runner .lab-device-detail .lab-log-console{padding:10px;min-width:0;background:var(--inverse-bg,#1c1b1d);color:#d8d7dc;border:1px solid var(--inverse-border,#545059);border-radius:var(--radius,5px);display:grid;gap:7px;margin:8px 0}
+.mobile-runner .lab-device-detail .lab-log-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.mobile-runner .lab-device-detail .lab-log-meta{color:#c7c4cb;font:600 10px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
+.mobile-runner .lab-device-detail .lab-log-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.mobile-runner .lab-device-detail .lab-log-actions .btn{min-height:32px;color:#d8d7dc;border-color:#706d76;background:#28262b;padding:4px 8px;font-size:11px}
+.mobile-runner .lab-device-detail .lab-log-actions .btn:disabled{opacity:.6}
+.mobile-runner .lab-device-detail .lab-log-actions .btn:not(:disabled):hover{color:#fff;border-color:#79b8ff}
+.mobile-runner .lab-device-detail .lab-log-console :focus-visible{outline:2px solid #79b8ff;outline-offset:2px}
+.mobile-runner .lab-device-detail .lab-log{padding:6px 2px;border:0;border-top:1px solid #545059;border-radius:0;white-space:normal;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;min-width:0;margin:0}
+.mobile-runner .lab-device-detail .lab-log-empty,.mobile-runner .lab-device-detail .lab-log-copy-status{color:#c7c4cb;font-size:11px;margin:0}
+.mobile-runner .lab-device-detail .lab-log-copy-status:empty{display:none}
+@media(pointer:coarse),(max-width:600px){.mobile-runner .lab-device-detail .lab-log-actions .btn{min-height:44px}}
+
+/* Optional provider. Native remains the default and never loads external resources. */
+.lab-preview-provider-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.lab-preview-provider{max-width:100%;min-width:160px}
+.lab-vysor-panel{display:grid;gap:8px;align-items:start}
+.lab-vysor-panel[hidden],.lab-vysor-held[hidden],.lab-vysor-panel [hidden]{display:none!important}
+.lab-vysor-panel>.btn,.lab-vysor-panel>button{justify-self:start}
+.lab-vysor-frame-host{min-width:0}
+.lab-vysor-frame{display:block;width:100%;max-width:420px;height:min(72vh,760px);min-height:340px;border:1px solid var(--border,#ddd);border-radius:8px;background:#181818}
+.lab-vysor-held{display:flex;gap:6px;flex-wrap:wrap}

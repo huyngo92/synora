@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Synora Web Testing</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/synora-logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/synora-logo-32.png">
+  <link rel="apple-touch-icon" href="/assets/synora-logo-192.png">
+  <script src="/assets/synora-theme.js"></script>
+  <script src="/assets/branding.js" defer></script>
+  <link rel="stylesheet" href="/synora-ui/synora-runner.css">
+  <link rel="stylesheet" href="/assets/synora-shell.css">
+  <style>
+    .cfg-grid.tight { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .df-row { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; overflow: hidden; }
+    .df-row.dirty { border-color: var(--warn); }
+    .df-hd { display: flex; gap: 8px; align-items: center; padding: 8px; }
+    .df-hd input { font: 12px var(--font-mono); }
+    .df-ed { border-top: 1px solid var(--border); padding: 8px 10px; background: var(--surface-2); }
+    .df-ed textarea { width: 100%; min-height: 200px; max-height: 420px; font: 11.5px/1.5 var(--font-mono); resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 8px 10px; background: var(--surface); color: var(--ink); }
+    .df-ed .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .df-ed .dirty-badge { font-size: 11px; color: var(--warn); font-weight: 600; }
+    .trace-row { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--rule); font: 12px var(--font-mono); }
+    .trace-row:last-child { border-bottom: 0; }
+    .trace-row .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    .res-err { font: 11px var(--font-mono); color: var(--err); white-space: pre-wrap; word-break: break-word; margin-top: 3px; }
+    .cg-status { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+    .cg-status.rec { background: var(--err-soft); border-color: rgba(237, 28, 36, .3); color: var(--err); }
+    .cg-status.ok { background: var(--ok-soft); border-color: rgba(46, 139, 61, .3); color: var(--ok); }
+    .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: pulse 1s infinite; }
+    .runto { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+    .runto input { width: 64px; padding: 5px 8px; }
+  </style>
+  <link rel="stylesheet" href="/synora-ui/synora-studio-fonts.css">
+  <link rel="stylesheet" href="/synora-ui/synora-studio.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy-log.css">
+  <style>
+    .web-legacy .cfg-grid.tight { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+    .web-legacy .web-section-head { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px; }
+    .web-legacy .web-section-head .f-label { margin:0;font-weight:600;color:var(--ink); }
+    .web-legacy .web-options { display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap; }
+    .web-legacy .df-hd input { min-width:0;flex:1;font:400 12px/1.5 var(--font-mono); }
+    .syn-page.syn-legacy-studio.web-legacy .df-ed textarea { font:400 12px/1.55 var(--font-mono); min-height:160px; overflow-wrap:normal; }
+    .web-legacy .df-ed .bar { flex-wrap:wrap; }
+    .web-legacy .df-ed [data-f=load] { overflow-wrap:anywhere; }
+    .web-legacy .df-guard { margin:0;padding:8px 10px;color:var(--warn);background:var(--warn-soft);font-size:12px;overflow-wrap:anywhere;border-top:1px solid var(--warn-border); }
+    .web-legacy .df-guard[hidden] { display:none; }
+    .web-legacy .df-row.dirty { border-color:var(--warn-border); }
+    .web-legacy .df-row.path-mismatch { border-color:var(--warn); }
+    .web-legacy .web-record-grid { display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:12px;align-items:start; }
+    .web-legacy .web-record-grid .panel { min-width:0; }
+    .web-legacy .web-record-notes { color:var(--muted);font-size:13px;line-height:1.55; }
+    .web-legacy .web-record-notes ol { margin:4px 0;padding-inline-start:22px; }
+    .web-legacy .web-record-notes li+li { margin-top:7px; }
+    .web-legacy .cg-status { flex-wrap:wrap;overflow-wrap:anywhere; }
+    .web-legacy .trace-row { flex-wrap:wrap; }
+    .web-legacy .trace-row .p { white-space:normal;overflow-wrap:anywhere;font:400 12px/1.5 var(--font-mono); }
+    .web-legacy .web-results-scroll { max-width:100%;overflow:auto; }
+    .web-legacy .web-results-scroll table { min-width:480px; }
+    .web-legacy .debug-bar { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);flex-wrap:wrap; }
+    .web-legacy .debug-bar .t { min-width:0;overflow-wrap:anywhere; }
+    .web-legacy .runto { flex-wrap:wrap; }
+    .web-legacy .runto input { width:72px; }
+    .web-legacy .web-record-grid .run-cta .hint { min-width:0; }
+    .web-legacy #w-live .live-frame { background:var(--inverse-bg);border-color:var(--inverse-border); }
+    .web-legacy #w-live .live-frame .cap { color:var(--inverse-muted);background:var(--inverse-surface); }
+    @media(max-width:860px) { .web-legacy .web-record-grid { grid-template-columns:minmax(0,1fr); } }
+    @media(max-width:600px) {
+      .web-legacy .cfg-grid.tight { grid-template-columns:minmax(0,1fr); }
+      .web-legacy .df-hd { flex-wrap:wrap; }
+      .web-legacy .df-hd input { font-size:16px;flex-basis:100%; }
+      .syn-page.syn-legacy-studio.web-legacy .df-ed textarea { font-size:16px; min-height:140px; }
+      .web-legacy .trace-row .p { flex-basis:100%; }
+      .web-legacy .debug-bar .t { flex-basis:100%; }
+      .web-legacy .run-cta .hint { min-width:0;flex-basis:100%; }
+    }
+  </style>
+</head>
+<body class="syn-page syn-studio syn-legacy-studio web-legacy" data-studio-tool="Playwright · web automation">
+
+<div class="syn-accent"></div>
+<header class="syn-header">
+  <img class="syn-logo" src="/assets/synora-logo.svg" alt="Synora" width="42" height="42">
+  <div class="syn-brand-text">
+    <div class="syn-title">Synora <em>Web Testing</em></div>
+    <div class="syn-sub">Synora Web<span class="sep">·</span>Playwright<span class="sep">·</span>Web Studio</div>
+  </div>
+  <div class="syn-header-right">
+    <button class="syn-theme-btn" data-syn-theme></button>
+  </div>
+</header>
+
+<script src="/synora-ui/synora-runner.js"></script>
+<script>
+(function () {
+  const { ICON } = SynoraRunner;
+  const frames = new Map();        // runId → base64 JPEG mới nhất (Live View)
+  const detailCache = new Map();   // suiteId → detail
+  const FOLDER_LABELS = Object.create(null);
+  const prettify = (f) => FOLDER_LABELS[f] || f.replace(/-flows$/i, '').replace(/[-_]+/g, ' ').trim()
+    .replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()) || 'Khác';
+
+  const toSuite = (s, g) => ({
+    id: s.id, name: s.name, group: g, path: 'flows/' + s.relativePath, search: 'suite ' + g, type: 'suite',
+    envs: s.env || [], envInferred: !!s.envInferred, active: s.active !== false, owners: s.owner || [],
+  });
+  async function loadSuites(ctx) {
+    const [suites, flows] = await Promise.all([ctx.api('GET', '/api/suites'), ctx.api('GET', '/api/flows')]);
+    const groups = new Set();
+    const out = [];
+    for (const f of flows) {
+      const parts = f.relativePath.split(/[\\/]/);
+      const g = parts.length > 1 ? prettify(parts[0]) : 'Khác';
+      groups.add(g);
+      // Flow lẻ: ẩn khỏi dashboard (bật "Hiện flow lẻ" để thấy) — dashboard chỉ hiện suite
+      out.push({ id: f.id, name: f.name, group: g, path: 'flows/' + f.relativePath, tags: [{ t: 'flow' }], search: 'flow ' + g, hidden: true });
+    }
+    for (const s of suites) {
+      const i = s.name.indexOf(' - ');
+      const prefix = (i > -1 ? s.name.slice(0, i) : s.name).trim();
+      const g = [...groups].find((x) => x.toLowerCase() === prefix.toLowerCase()) || prefix;
+      out.push(toSuite(s, g));
+    }
+    // suite lên trước flow trong cùng nhóm
+    return out.sort((a, b) => a.group.localeCompare(b.group, 'vi') || (a.type === 'suite' ? -1 : 0) - (b.type === 'suite' ? -1 : 0) || a.name.localeCompare(b.name, 'vi'));
+  }
+
+  function norm(raw) {
+    const sm = raw.summary;
+    const scope = [raw.suiteType, raw.browser, raw.headed ? 'headed' : '', raw.liveView ? 'live' : '', raw.debugMode ? 'debug' : '',
+      raw.editedData ? raw.editedData + ' data sửa' : ''].filter(Boolean).join(' · ');
+    const links = [];
+    if (raw.allureReportPath === '/api/run/' + encodeURIComponent(raw.id) + '/allure') links.push({ label: 'Allure 3', href: raw.allureReportPath, primary: true });
+    if (raw.reportHtmlPath) {
+      links.push({ label: 'HTML report', href: raw.reportHtmlPath, primary: !raw.allureReportPath });
+      links.push({ label: 'PDF', href: '/api/run/' + encodeURIComponent(raw.id) + '/pdf', download: true });
+      if (raw.reportJsonUrl) links.push({ label: 'Excel', href: '/api/run/' + encodeURIComponent(raw.id) + '/excel', download: true });
+    }
+    const meta = [];
+    if (raw.baseUrl) meta.push({ k: 'Base URL', v: raw.baseUrl });
+    if (raw.timeout) meta.push({ k: 'Timeout', v: raw.timeout + 'ms' });
+    if (raw.trace && raw.trace !== 'off') meta.push({ k: 'Trace', v: raw.trace });
+    if (raw.interrupted) meta.push({ k: 'Ghi chú', v: 'server dừng giữa chừng' });
+    return {
+      id: raw.id, status: raw.status, cancelled: raw.cancelled, queuedAt: raw.queuedAt, startedAt: raw.startedAt, endedAt: raw.endedAt,
+      exitCode: raw.exitCode, queuePosition: raw.queuePosition,
+      suiteId: raw.suiteId, suiteName: raw.suiteName, suitePath: raw.suiteFile ? 'flows/' + raw.suiteFile : '',
+      env: raw.env || '', scope, meta, links,
+      summary: sm && sm.total ? { total: sm.total, pass: sm.passed, fail: sm.failed, extra: sm.duration ? [{ k: 'Thời gian test', v: (sm.duration / 1000).toFixed(1) + 's' }] : null } : null,
+      failed: raw.status === 'done' && raw.exitCode != null && raw.exitCode !== 0,
+    };
+  }
+
+  /* ── Run screen ──────────────────────────────────────────────────────── */
+  async function runScreen(suite, el, ctx) {
+    const { esc } = ctx;
+    const isSuite = suite.type === 'suite';
+    let cfg = { browser: 'chromium', headed: false, timeout: 30000, trace: 'off', baseUrl: '' };
+    let data = [];
+    if (isSuite) {
+      if (!detailCache.has(suite.id)) detailCache.set(suite.id, await ctx.api('GET', '/api/suite/' + encodeURIComponent(suite.id)));
+      const d = detailCache.get(suite.id);
+      cfg = Object.assign(cfg, d.config || {});
+      data = d.data || [];
+    }
+    const saved = ctx.lsGet('web-cfg:' + suite.id, null);
+    if (saved) cfg = Object.assign(cfg, saved);
+    const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    el.innerHTML = `
+      <div class="cfg-grid tight cfg-row">
+        <div><label class="f-label" for="w-browser">Browser</label>${sel('w-browser', [['chromium', 'Chromium'], ['firefox', 'Firefox'], ['webkit', 'WebKit']], cfg.browser)}</div>
+        <div><label class="f-label" for="w-trace">Trace</label>${sel('w-trace', [['off', 'Off'], ['retain-on-failure', 'Retain on failure'], ['on', 'On']], cfg.trace)}</div>
+        <div><label class="f-label" for="w-timeout">Timeout (ms)</label><input type="number" id="w-timeout" min="1000" step="1000" value="${esc(cfg.timeout || 30000)}"></div>
+      </div>
+      <div class="cfg-row"><label class="f-label" for="w-base">Base URL (override, tuỳ chọn)</label><input id="w-base" placeholder="VD: https://staging.example.com" value="${esc(cfg.baseUrl || '')}"></div>
+      <div class="cfg-row web-options">
+        <label class="check"><input type="checkbox" id="w-headed" ${cfg.headed ? 'checked' : ''}> Headed (mở trình duyệt)</label>
+        <label class="check"><input type="checkbox" id="w-live" ${cfg.liveView ? 'checked' : ''}> Live View (xem màn hình ở trang chi tiết)</label>
+      </div>
+      ${isSuite ? `<div class="cfg-row">
+        <div class="web-section-head">
+          <span class="f-label">Data files</span><button class="btn ghost btn-sm" id="w-add" type="button">${ICON.plus} Thêm file</button>
+        </div>
+        <p class="sr-note">Nội dung đã sửa chỉ áp dụng cho lần chạy này.</p>
+        <div id="w-data"></div>
+        <details class="syn-legacy-help"><summary>Cách dùng data file</summary><div>Đường dẫn tương đối từ <code>flows/suites/</code>. Bấm Xem / sửa JSON để tải nội dung, Format JSON để kiểm tra định dạng và Hoàn tác nếu muốn bỏ bản sửa.</div></details>
+      </div>` : '<div class="sr-note">Flow đơn lẻ — không có data file. Debug: dừng trước mỗi step, điều khiển ở màn hình chi tiết.</div>'}`;
+
+    el.addEventListener('change', () => ctx.refreshHint());
+    const box = document.getElementById('w-data');
+    let dataRowId = 0;
+    function addRow(p) {
+      const row = document.createElement('div');
+      row.className = 'df-row';
+      const rowId = 'web-data-' + (++dataRowId);
+      row.innerHTML = `<div class="df-hd">
+          <input class="df-path" id="${rowId}-path" aria-label="Đường dẫn data file ${dataRowId}" aria-describedby="${rowId}-guard" value="${esc(p || '')}" placeholder="../data/example.json">
+          <button type="button" class="icon-btn" data-a="edit" title="Xem / sửa JSON" aria-label="Xem / sửa JSON" aria-expanded="false" aria-controls="${rowId}-editor">${ICON.edit}</button>
+          <button type="button" class="icon-btn del" data-a="rm" title="Bỏ file này" aria-label="Bỏ file này">${ICON.x}</button>
+        </div>
+        <p class="df-guard" id="${rowId}-guard" role="status" hidden></p><div class="df-ed" id="${rowId}-editor" hidden><div class="sr-note" data-f="load">Đang tải…</div>
+          <div data-f="body" hidden><div class="bar"><span class="dirty-badge" hidden>● Đã sửa</span><span style="flex:1"></span>
+            <button class="btn ghost btn-sm" data-a="fmt">Format JSON</button><button class="btn ghost btn-sm" data-a="revert">Hoàn tác</button></div>
+            <textarea spellcheck="false" aria-label="Nội dung JSON của data file ${dataRowId}"></textarea></div></div>`;
+      box.appendChild(row);
+    }
+    const pathOf = row => row.querySelector('.df-path').value.trim();
+    function refreshDraft(row) {
+      const ta = row.querySelector('textarea'), guard = row.querySelector('.df-guard');
+      const dirty = ta.dataset.dirty === '1';
+      const mismatch = dirty && pathOf(row) !== ta.dataset.loadedPath;
+      row.classList.toggle('dirty', dirty);
+      row.classList.toggle('path-mismatch', mismatch);
+      row.querySelector('.dirty-badge').hidden = !dirty;
+      guard.hidden = !mismatch;
+      guard.textContent = mismatch ? 'Bản JSON đã sửa thuộc đường dẫn cũ. Khôi phục đường dẫn đó hoặc chọn Hoàn tác để bỏ bản sửa trước khi chạy.' : '';
+      ctx.refreshHint();
+    }
+    function resetEditor(row) {
+      const ta = row.querySelector('textarea');
+      // This only resets a clean editor or an explicitly discarded draft.
+      ta.value = ''; delete ta.dataset.original; delete ta.dataset.loaded;
+      delete ta.dataset.loadedPath; delete ta.dataset.dirty;
+      row.dataset.loadVersion = String(Number(row.dataset.loadVersion || 0) + 1);
+      row.querySelector('[data-f="load"]').hidden = false;
+      row.querySelector('[data-f="load"]').textContent = 'Bấm Xem / sửa JSON để tải đường dẫn mới.';
+      row.querySelector('[data-f="body"]').hidden = true;
+      refreshDraft(row);
+    }
+    if (box) {
+      (data.length ? data : ['']).forEach(addRow);
+      document.getElementById('w-add').onclick = () => addRow('');
+      box.addEventListener('input', (e) => {
+        const row = e.target.closest('.df-row'); if (!row) return;
+        const ta = row.querySelector('textarea');
+        if (e.target === ta) {
+          if (!ta.dataset.loaded) return;
+          ta.dataset.dirty = ta.value !== ta.dataset.original ? '1' : '';
+          refreshDraft(row);
+        } else if (e.target.matches('.df-path')) {
+          // Retain dirty content verbatim even when the path changes. A clean
+          // cache can be discarded; stale fetches cannot hydrate a new path.
+          if (ta.dataset.dirty !== '1' && pathOf(row) !== ta.dataset.loadedPath) resetEditor(row);
+          else refreshDraft(row);
+        }
+      });
+      box.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        const row = b.closest('.df-row');
+        const ed = row.querySelector('.df-ed'), ta = row.querySelector('textarea');
+        const a = b.dataset.a;
+        if (a === 'rm') {
+          if (ta.dataset.dirty === '1' && !window.confirm('Bỏ data file và bản JSON đã sửa chưa áp dụng?')) return;
+          row.remove(); ctx.refreshHint(); return;
+        }
+        if (a === 'fmt') { try { ta.value = JSON.stringify(JSON.parse(ta.value), null, 2); ta.dispatchEvent(new Event('input', {bubbles:true})); } catch { ctx.toast('JSON không hợp lệ', 'err'); } return; }
+        if (a === 'revert') {
+          if (pathOf(row) !== ta.dataset.loadedPath) resetEditor(row);
+          else { ta.value = ta.dataset.original || ''; ta.dispatchEvent(new Event('input', {bubbles:true})); }
+          return;
+        }
+        if (a === 'edit') {
+          // If the draft is already visible but its prior clean cache was
+          // invalidated, the next click loads instead of merely closing it.
+          if (!ed.hidden && ta.dataset.loaded) { ed.hidden = true; b.setAttribute('aria-expanded','false'); return; }
+          ed.hidden = false; b.setAttribute('aria-expanded','true');
+          if (ta.dataset.loaded || row.dataset.loading === '1') return;
+          const p = pathOf(row), ld = row.querySelector('[data-f="load"]');
+          if (!p) { ld.textContent = 'Nhập đường dẫn file trước.'; return; }
+          const version = String(Number(row.dataset.loadVersion || 0) + 1);
+          row.dataset.loadVersion = version; row.dataset.loading = '1';
+          ld.textContent = 'Đang tải…';
+          try {
+            const { content } = await ctx.api('GET', '/api/data-file?path=' + encodeURIComponent(p) + '&suiteId=' + encodeURIComponent(suite.id));
+            if (!row.isConnected || row.dataset.loadVersion !== version || pathOf(row) !== p) return;
+            ta.value = content; ta.dataset.original = content; ta.dataset.loaded = '1'; ta.dataset.loadedPath = p;
+            ld.hidden = true; row.querySelector('[data-f="body"]').hidden = false; refreshDraft(row);
+          } catch (err) {
+            if (row.isConnected && row.dataset.loadVersion === version && pathOf(row) === p) ld.textContent = 'Lỗi: ' + err.message;
+          } finally { row.dataset.loading = ''; }
+        }
+      });
+    }
+    const read = () => ({
+      browser: document.getElementById('w-browser').value,
+      trace: document.getElementById('w-trace').value,
+      timeout: parseInt(document.getElementById('w-timeout').value, 10) || 30000,
+      baseUrl: document.getElementById('w-base').value.trim(),
+      headed: document.getElementById('w-headed').checked,
+      liveView: document.getElementById('w-live').checked,
+    });
+    const draftBlock = () => box && [...box.querySelectorAll('.df-row')].some(row => {
+      const ta = row.querySelector('textarea'); return ta.dataset.dirty === '1' && pathOf(row) !== ta.dataset.loadedPath;
+    });
+    const dataFiles = () => box ? [...box.querySelectorAll('.df-row')].map((row) => {
+      const p = row.querySelector('.df-path').value.trim();
+      if (!p) return null;
+      const ta = row.querySelector('textarea');
+      return ta.dataset.dirty === '1' ? { path: p, content: ta.value } : { path: p };
+    }).filter(Boolean) : [];
+    return {
+      buttons: [{ label: 'Debug', icon: 'bug', value: 'debug', openDetail: true }],
+      getBody: (v) => {
+        if (draftBlock()) throw Error('Bản JSON đã sửa thuộc đường dẫn cũ. Khôi phục đường dẫn hoặc Hoàn tác trước khi chạy.');
+        const c = read();
+        ctx.lsSet('web-cfg:' + suite.id, c);
+        const debug = v === 'debug';
+        const df = dataFiles();
+        for (const d of df) if (d.content !== undefined) JSON.parse(d.content); // báo lỗi JSON sớm
+        return {
+          suiteId: suite.id, browser: c.browser, trace: c.trace, timeout: c.timeout, baseUrl: c.baseUrl || undefined,
+          headed: debug ? true : c.headed, liveView: c.liveView, debug,
+          dataFiles: isSuite && df.length ? df : undefined,
+        };
+      },
+      meta: (b) => ({ scope: [suite.type || 'flow', b.browser, b.headed ? 'headed' : '', b.liveView ? 'live' : '', b.debug ? 'debug' : ''].filter(Boolean).join(' · ') }),
+      hint: () => {
+        if (draftBlock()) return { block: 'Bản JSON đã sửa thuộc đường dẫn cũ. Khôi phục đường dẫn hoặc Hoàn tác trước khi chạy.' };
+        const c = read();
+        const edited = dataFiles().filter((d) => d.content !== undefined).length;
+        return { html: `<b>${esc(c.browser)}</b>${c.headed ? ' · headed' : ''}${c.liveView ? ' · live view' : ''}${edited ? ` · <b>${edited}</b> data file đã sửa` : ''}` };
+      },
+    };
+  }
+
+  /* ── Detail: Live View · Debug · kết quả · trace ─────────────────────── */
+  function renderDetail(run, el, ctx) {
+    const { esc } = ctx;
+    let timer = null, runTo = 0, shownResults = '';
+    el.innerHTML = `<div id="w-debug"></div><div id="w-live"></div><div id="w-results"></div><div id="w-traces"></div>`;
+
+    function paintLive() {
+      const r = ctx.run(run.id), box = document.getElementById('w-live');
+      if (!box || !r) return;
+      if (!r.raw.liveView) { box.innerHTML = ''; return; }
+      const f = frames.get(run.id);
+      if (!box.firstElementChild) box.innerHTML = `<div class="live-frame"><div class="cap">Live View${ctx.isActive(r) ? '' : ' · khung hình cuối'}</div><img alt="Màn hình trình duyệt" hidden><div class="sr-note" data-ph style="padding:30px;text-align:center;color:#B0AEB4">Đang chờ khung hình đầu tiên…</div></div>`;
+      if (f) { const img = box.querySelector('img'); img.src = 'data:image/jpeg;base64,' + f; img.hidden = false; const ph = box.querySelector('[data-ph]'); if (ph) ph.remove(); }
+      else if (!ctx.isActive(r)) box.innerHTML = '';
+    }
+
+    async function pollDebug() {
+      const r = ctx.run(run.id), box = document.getElementById('w-debug');
+      if (!box) return;
+      if (!r || !r.raw.debugMode || r.status !== 'running') { box.innerHTML = ''; return; }
+      try {
+        const st = await ctx.api('GET', '/api/run/' + encodeURIComponent(run.id) + '/debug/state');
+        if (!st.debugMode) { box.innerHTML = ''; return; }
+        const step = st.currentDebugStep;
+        if (st.isPaused && runTo && step && step.idx < runTo) {
+          ctx.api('POST', '/api/run/' + encodeURIComponent(run.id) + '/debug/next').catch(() => {});
+          box.innerHTML = `<div class="debug-bar"><span class="pill running">▶ Tự chạy tới step ${runTo}</span><div class="t">Step <b>${step.idx}/${step.total}</b></div></div>`;
+          return;
+        }
+        if (runTo && step && step.idx >= runTo) runTo = 0;
+        box.innerHTML = `<div class="debug-bar">
+          <span class="pill ${st.isPaused ? 'queued' : 'running'}">${st.isPaused ? '⏸ Đang dừng' : '▶ Đang chạy step'}</span>
+          <div class="t">${step ? `Step <b>${step.idx}/${step.total}</b> · <b>${esc(step.cmd)}</b> <span class="sr-note">${esc(step.preview || '')}</span>` : 'Chờ step…'}</div>
+          ${st.isPaused ? `<button class="btn primary btn-sm" data-dbg="next">${ICON.next} Next</button>
+            <button class="btn ghost btn-sm" data-dbg="continue">${ICON.play} Continue all</button>
+            <span class="runto"><label for="w-runto">Tới step</label> <input type="number" min="1" ${step ? `max="${step.total}"` : ''} id="w-runto"><button class="btn ghost btn-sm" data-dbg="runto">Go</button></span>` : ''}
+          <button class="btn ghost btn-sm" data-dbg="yaml">${ICON.edit} YAML</button>
+        </div>`;
+      } catch { /* ignore */ }
+    }
+
+    async function editYaml() {
+      let d;
+      try { d = await ctx.api('GET', '/api/run/' + encodeURIComponent(run.id) + '/yaml'); }
+      catch (e) { ctx.toast('Không tải được YAML: ' + e.message, 'err'); return; }
+      const v = await ctx.modal({
+        title: 'YAML Editor', sub: d.path, wide: true,
+        html: `<textarea class="code" spellcheck="false">${esc(d.content)}</textarea>`,
+        buttons: [{ label: 'Đóng', value: null }, { label: ICON.save + ' Lưu', value: 'save' }, { label: ICON.rerun + ' Lưu & chạy lại', cls: 'primary', value: 'rerun' }],
+        beforeClose: async (val, box) => {
+          if (!val) return true;
+          await ctx.api('PUT', '/api/run/' + encodeURIComponent(run.id) + '/yaml', { content: box.querySelector('textarea').value });
+          return true;
+        },
+      });
+      if (!v) return;
+      ctx.toast('Đã lưu YAML');
+      if (v === 'rerun') {
+        try { await ctx.api('DELETE', '/api/run/' + encodeURIComponent(run.id)); } catch { /* ignore */ }
+        const body = rerunBody(ctx.run(run.id));
+        if (body) { const id = await ctx.startRun(body, { suiteId: run.suiteId, suiteName: run.suiteName, suitePath: run.suitePath, scope: run.scope }); ctx.go('#/run/' + encodeURIComponent(id)); }
+      }
+    }
+
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-dbg]');
+      if (b) {
+        const a = b.dataset.dbg;
+        if (a === 'yaml') { editYaml(); return; }
+        if (a === 'runto') { const n = parseInt(document.getElementById('w-runto').value, 10); if (!n) return; runTo = n; }
+        b.disabled = true;
+        try { await ctx.api('POST', '/api/run/' + encodeURIComponent(run.id) + '/debug/' + (a === 'runto' ? 'next' : a)); } catch (err) { ctx.toast(err.message, 'err'); }
+        pollDebug();
+        return;
+      }
+      const t = e.target.closest('[data-trace]');
+      if (t) {
+        try { const res = await ctx.api('GET', '/api/run/' + encodeURIComponent(run.id) + '/open-trace?file=' + encodeURIComponent(t.dataset.trace)); ctx.toast(res.message || 'Đang mở Trace Viewer…'); }
+        catch (err) { ctx.toast(err.message, 'err'); }
+      }
+    });
+
+    async function paintResults() {
+      const r = ctx.run(run.id), box = document.getElementById('w-results');
+      if (!box || !r || !r.raw.reportJsonUrl || shownResults === r.raw.reportJsonUrl) return;
+      shownResults = r.raw.reportJsonUrl;
+      try {
+        const rep = await ctx.api('GET', r.raw.reportJsonUrl);
+        const groups = rep.groups || [{ name: '', results: rep.results || [] }];
+        const rows = groups.flatMap((g) => (g.results || []).map((x) => `<tr>
+          <td>${esc(g.name || '—')}</td>
+          <td><div class="mono" style="font-size:11.5px;word-break:break-all">${esc(x.name)}</div>${x.error ? `<div class="res-err">${esc(String(x.error).slice(0, 600))}</div>` : ''}</td>
+          <td><span class="pill ${x.passed ? 'pass' : 'fail'}">${x.passed ? 'PASS' : 'FAIL'}</span></td>
+          <td class="num">${ctx.fmtMs(x.duration)}</td></tr>`)).join('');
+        box.innerHTML = rows ? `<div class="panel"><div class="panel-hd"><div class="panel-title">Kết quả test<small>${esc(rep.suite || '')}</small></div></div>
+          <div class="web-results-scroll" tabindex="0" role="region" aria-label="Bảng kết quả test"><table class="sr-tbl"><thead><tr><th>Group</th><th>Test / flow</th><th>Kết quả</th><th>Thời gian</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : '';
+      } catch { shownResults = ''; }
+    }
+    function paintTraces() {
+      const r = ctx.run(run.id), box = document.getElementById('w-traces');
+      if (!box || !r) return;
+      const tf = r.raw.traceFiles || [];
+      box.innerHTML = tf.length ? `<div class="panel"><div class="panel-hd"><div class="panel-title">Traces<small>${tf.length} file</small></div></div>
+        ${tf.map((f) => `<div class="trace-row"><span class="p" title="${esc(f)}">${esc(f.split('/').slice(-2).join('/'))}</span>
+          <button class="btn ghost btn-sm" data-trace="${esc(f)}">${ICON.search} Mở Trace Viewer</button>
+          <a class="btn ghost btn-sm" href="${esc(f)}" aria-label="Tải trace" download>${ICON.dl}</a></div>`).join('')}</div>` : '';
+    }
+    const all = () => { paintLive(); paintResults(); paintTraces(); };
+    all(); pollDebug();
+    timer = setInterval(pollDebug, 700);
+    return { update: () => { all(); pollDebug(); }, dispose: () => clearInterval(timer), frame: paintLive };
+  }
+
+  let detailRef = null;
+  function rerunBody(r) {
+    const x = r && r.raw;
+    if (!x || !x.suiteId) return null;
+    return { suiteId: x.suiteId, browser: x.browser, trace: x.trace, timeout: x.timeout, baseUrl: x.baseUrl, headed: !!x.headed, liveView: !!x.liveView, debug: !!x.debugMode };
+  }
+
+  /* ── Record (Playwright codegen) — trang riêng ───────────────────────── */
+  function recordPage(el, ctx) {
+    const { esc } = ctx;
+    let cgId = null, timer = null;
+    el.innerHTML = `
+      <div class="page-head"><div><div class="page-title">Record</div><div class="page-sub">Playwright Codegen · ghi thao tác thành script</div></div></div>
+      <div class="web-record-grid"><div class="panel"><div class="panel-hd"><div class="panel-title">Cấu hình recording</div></div>
+        <div class="panel-bd">
+          <div class="cfg-grid cfg-row">
+            <div><label class="f-label" for="cg-browser">Browser</label><select id="cg-browser"><option value="chromium">Chromium</option><option value="firefox">Firefox</option><option value="webkit">WebKit</option></select></div>
+            <div><label class="f-label" for="cg-target">Target</label><select id="cg-target"><option value="yaml">YAML (synora-web)</option><option value="playwright-test">Playwright Test (JS)</option><option value="javascript">JavaScript</option><option value="python">Python</option></select></div>
+          </div>
+          <div class="cfg-row"><label class="f-label" for="cg-url">URL khởi đầu (tuỳ chọn)</label><input id="cg-url" placeholder="VD: https://staging.example.com"></div>
+          <div class="cfg-row"><label class="f-label" for="cg-out">Lưu file vào (tương đối từ flows/)</label><input id="cg-out" placeholder="Để trống để tự sinh tên (VD: record/login.yaml)"></div>
+          <div id="cg-st" role="status" aria-live="polite"></div>
+        </div>
+        <div class="run-cta"><span class="hint">Trình duyệt mở trên máy chạy server.</span>
+          <button class="btn danger" id="cg-stop" hidden>${ICON.stop} Dừng</button>
+          <button class="btn primary btn-lg" id="cg-start">● Bắt đầu Record</button></div>
+      </div><section class="panel"><div class="panel-hd"><div class="panel-title">Quy trình recording</div></div><div class="panel-bd web-record-notes"><ol><li>Chọn browser, target và đường dẫn lưu.</li><li>Bấm Bắt đầu Record để mở trình duyệt trên máy chạy server.</li><li>Thao tác xong, bấm Dừng để lưu và tải file.</li></ol><details class="syn-legacy-help"><summary>Định dạng script</summary><div>YAML dùng với synora-web; các target khác tạo code Playwright Test, JavaScript hoặc Python. Nếu để trống đường dẫn, tool tự đặt tên trong <code>record/</code>.</div></details></div></section></div>`;
+    const st = (cls, html) => { document.getElementById('cg-st').innerHTML = `<div class="cg-status ${cls}">${html}</div>`; };
+    async function poll() {
+      if (!cgId) return;
+      try {
+        const d = await ctx.api('GET', '/api/codegen/' + cgId + '/status');
+        if (d.status === 'recording') return;
+        clearInterval(timer); timer = null;
+        document.getElementById('cg-stop').hidden = true; document.getElementById('cg-start').hidden = false;
+        if (d.outputFile && d.status === 'done') {
+          st('ok', `✓ Đã lưu <b class="mono">${esc(d.outputFile)}</b> <a class="btn ghost btn-sm" href="/api/codegen/${cgId}/download" style="margin-left:auto">${ICON.dl} Tải file</a>`);
+          ctx.loadSuites();
+        } else st('', esc(d.error || 'Codegen kết thúc (không có output).'));
+      } catch { /* ignore */ }
+    }
+    document.getElementById('cg-start').onclick = async () => {
+      const target = document.getElementById('cg-target').value;
+      let output = document.getElementById('cg-out').value.trim();
+      if (!output) {
+        const ext = target === 'yaml' ? 'yaml' : target === 'python' ? 'py' : 'js';
+        const d = new Date(), p = (n) => String(n).padStart(2, '0');
+        output = `record/recorded_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+        document.getElementById('cg-out').value = output;
+      }
+      try {
+        const d = await ctx.api('POST', '/api/codegen/start', { browser: document.getElementById('cg-browser').value, target, url: document.getElementById('cg-url').value.trim() || undefined, output });
+        cgId = d.id;
+        st('rec', '<span class="rec-dot"></span> Đang ghi… thao tác trên trình duyệt, xong bấm Dừng.');
+        document.getElementById('cg-stop').hidden = false; document.getElementById('cg-start').hidden = true;
+        timer = setInterval(poll, 1500);
+      } catch (e) { st('', 'Lỗi: ' + esc(e.message)); }
+    };
+    document.getElementById('cg-stop').onclick = async () => {
+      if (!cgId) return;
+      try { await ctx.api('DELETE', '/api/codegen/' + cgId); } catch { /* ignore */ }
+      setTimeout(poll, 600);
+    };
+    return { dispose: () => { if (timer) clearInterval(timer); } };
+  }
+
+  SynoraRunner.init({
+    noun: { suite: 'Suite', suites: 'Suites', unit: 'test', units: 'test' },
+    subtitle: 'Chọn 1 suite (flows/suites/) để cấu hình và chạy — flow lẻ ẩn, bật “Hiện flow lẻ” nếu cần',
+    historyHint: 'lưu tại test-results/history.json',
+    loadSuites,
+    hiddenLabel: 'flow lẻ',
+    // env: [...] / owner: ... / active: false ghi vào file flows/suites/*.yaml
+    suiteMeta: {
+      editEnv: true,
+      editOwner: true,
+      save: async (s, p, ctx) => toSuite(await ctx.api('PATCH', '/api/suite-meta', { id: s.id, ...p }), s.group),
+    },
+    norm,
+    runScreen,
+    suiteFacts: async (s) => [
+      { k: 'Loại', v: s.type === 'suite' ? 'Suite' : 'Flow' },
+      { k: 'Nhóm', v: s.group },
+    ],
+    renderDetail: (run, el, ctx) => { detailRef = renderDetail(run, el, ctx); return detailRef; },
+    streamEvents: ['frame'],
+    onEvent: (id, name, data, ctx) => {
+      if (name !== 'frame') return;
+      frames.set(id, data);
+      if (ctx.S.route.name === 'run' && ctx.S.route.id === id && detailRef) detailRef.frame();
+    },
+    countLine: (c, line) => {
+      if (/✅ PASSED:/.test(line)) { c.req++; c.pass++; }
+      else if (/❌ FAILED:/.test(line)) { c.req++; c.fail++; }
+    },
+    classifyLine: (line) => {
+      if (/^\[DEBUG:/.test(line)) return 'line-warn';
+      if (/^\[(Pre-step\])?\[?ERR\]/.test(line) && !/❌/.test(line)) return 'line-err';
+      return undefined;
+    },
+    rerunBody,
+    pages: [{ id: 'record', label: 'Record', icon: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="6"/></svg>', render: recordPage }],
+  });
+})();
+</script>
+<script src="/synora-ui/synora-studio.js"></script>
+<script src="/synora-ui/synora-legacy-log.js"></script>
+<script src="/synora-ui/synora-legacy-a11y.js"></script>
+<footer id="synora-brand-footer" style="text-align:center;padding:8px;color:var(--dim);font-size:11px">Synora Web Studio</footer></body>
+</html>

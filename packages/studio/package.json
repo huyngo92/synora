@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "huyngo92",
+  "keywords": [
+    "synora",
+    "test-automation",
+    "testing",
+    "qa"
+  ],
+  "name": "@synora/studio",
+  "description": "Shared local web workbench, branding, accessibility and PDF rendering for Synora",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./pdf": "./src/pdf.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "public",
+    "README.md",
+    "docs",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dependencies": {
+    "@synora/core": "2.0.0",
+    "playwright": "1.58.2"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyngo92/synora.git",
+    "directory": "packages/studio"
+  }
+}

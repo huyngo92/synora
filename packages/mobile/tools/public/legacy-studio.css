@@ -1,0 +1,351 @@
+/* Mobile-only OneHub Legacy visual implementation (Concept 04).
+   Source: .claude/skills/new-qconhub-brand-design legacy/{SKILL.md,assets/tokens.css,assets/components.css}.
+   The local Inter variable font matches the approved prototype; JetBrains Mono
+   is provided by synora-studio-fonts.css. No shared-token or route changes.
+   Legacy palette, identity, radii, typography and independent KPI cards are
+   retained, with accessible semantic text/control tokens from the latest system.
+   Static workbench panels never lift or shift on hover. */
+@font-face {
+  font-family: "Mobile Inter";
+  src: url("/fonts/inter-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+body.mobile-runner {
+  --font-sans: "Mobile Inter","Studio Plex",system-ui,-apple-system,sans-serif;
+  --font-mono: "Studio Mono","SF Mono",Consolas,monospace;
+  --bg:#F2F2F2; --bg-2:#E8E8E8; --surface:#FFFFFF; --surface-2:#FAFAFA;
+  --ink:#231F20; --ink-2:#3A3638; --muted:#5E5C62; --dim:#6E6C73; --faint:#76747C;
+  --border:#E4E4E4; --border-strong:#CFCFCF; --rule:#EDEDED;
+  --control-border:#88858B;
+  --brand:#0066B3; --brand-dark:#004F8C; --brand-darker:#003366;
+  --brand-soft:#E6F0F8; --brand-tint:rgba(0,102,179,.10);
+  --brand-ink:#004F8C; --brand-border:rgba(0,102,179,.24);
+  --legacy-brand-solid:#0066B3;
+  --accent-orange:#F47920; --accent-yellow:#FDB913; --accent-red:#ED1C24;
+  /* The original semantic saturated colors are indicators, never small text. */
+  --ok-indicator:#2E8B3D; --warn-indicator:#F47920; --err-indicator:#ED1C24;
+  --ok:#20672D; --ok-ink:#20672D; --ok-soft:#E8F5EA; --ok-border:rgba(46,139,61,.24);
+  --warn:#984000; --warn-ink:#984000; --warn-soft:#FDEFE2; --warn-border:rgba(244,121,32,.25);
+  --err:#B41621; --err-ink:#B41621; --err-soft:#FCE8E9; --err-border:rgba(237,28,36,.24);
+  --info:#004F8C; --info-ink:#004F8C; --info-soft:#E6F0F8; --info-border:rgba(0,102,179,.24);
+  --purple:#5E2B97; --purple-ink:#5E2B97; --purple-soft:#EFE7F7;
+  --radius:6px; --radius-sm:4px; --control-h:34px;
+  --shadow-sm:0 1px 2px rgba(10,10,11,.04);
+  --shadow:0 1px 3px rgba(10,10,11,.06),0 1px 2px rgba(10,10,11,.04);
+  --shadow-lg:0 12px 32px -8px rgba(10,10,11,.16);
+  --inverse-bg:#1C1B1D; --inverse-ink:#FFFFFF;
+  --inverse-surface:#28262B; --inverse-muted:#D8D7DC; --inverse-border:#5E5C62;
+  --studio-console:var(--inverse-bg); --studio-console-top:var(--inverse-surface);
+  --studio-console-ink:#D8D7DC; --studio-console-muted:#C7C4CB;
+  --syn-header-h:108px;
+  font:400 14px/1.55 var(--font-sans);
+  color:var(--ink); background:var(--bg);
+  font-feature-settings:"cv11","ss01","ss03";
+}
+html.dark body.mobile-runner,html.is-dark body.mobile-runner {
+  --bg:#111113; --bg-2:#18181B; --surface:#1C1C1F; --surface-2:#222226;
+  --ink:#F0EFF2; --ink-2:#CCCAD0; --muted:#9A98A0; --dim:#8C8A92; --faint:#8C8A92;
+  --border:#2A2A2E; --border-strong:#3A3A40; --rule:#242428;
+  --control-border:#8C8A92;
+  --brand:#79B8FF; --brand-ink:#79B8FF; --brand-dark:#3B8FD4; --brand-darker:#1A4F80;
+  --brand-soft:#0D1F30; --brand-tint:rgba(59,143,212,.15); --brand-border:rgba(59,143,212,.28);
+  --legacy-brand-solid:#3B8FD4;
+  --ok-indicator:#4CAF63; --warn-indicator:#F5903A; --err-indicator:#F25A5A;
+  --ok:#79D88F; --ok-ink:#79D88F; --ok-soft:#0D2415; --ok-border:rgba(76,175,99,.26);
+  --warn:#FFBC7D; --warn-ink:#FFBC7D; --warn-soft:#271400; --warn-border:rgba(245,144,58,.28);
+  --err:#FF9292; --err-ink:#FF9292; --err-soft:#270A0A; --err-border:rgba(242,90,90,.28);
+  --info:#79B8FF; --info-ink:#79B8FF; --info-soft:#0D1F30; --info-border:rgba(59,143,212,.28);
+  --purple:#C29AFE; --purple-ink:#C29AFE; --purple-soft:#1E0F38;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.25);
+  --shadow:0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.25);
+  --shadow-lg:0 12px 32px -8px rgba(0,0,0,.55);
+}
+/* Corporate identity. The runner supplies the existing nav DOM: put it on row
+   two (not in a sidebar), preserving hash routes and keyboard semantics. */
+.mobile-runner .syn-accent {
+  height:3px; flex-shrink:0;
+  background:linear-gradient(90deg,var(--legacy-brand-solid) 0%,var(--brand-darker) 60%,var(--legacy-brand-solid) 100%);
+}
+.mobile-runner .syn-header {
+  display:flex; flex-wrap:wrap; align-items:center;
+  min-height:0; padding:10px 22px 0;
+  gap:6px 13px; background:var(--surface);
+}
+.mobile-runner .syn-logo {
+  flex:0 0 46px; width:46px; height:46px;
+  border-radius:var(--radius); padding:0;
+  box-shadow:0 6px 18px -4px var(--brand-tint),var(--shadow-sm);
+}
+.mobile-runner .syn-brand-text { flex:1 1 0; min-width:0; gap:3px; }
+.mobile-runner .syn-title {
+  color:var(--ink); font:800 24px/1.14 var(--font-sans); letter-spacing:-.028em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.mobile-runner .syn-title em { font-weight:800; color:var(--brand-ink); }
+.mobile-runner .syn-sub {
+  font:600 10.5px/1.4 var(--font-mono); letter-spacing:.09em; text-transform:uppercase;
+  color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.mobile-runner .syn-sub .sep { color:var(--brand); padding-inline:6px; }
+.mobile-runner .syn-header-right {
+  flex:0 0 auto; margin-left:auto; display:flex; gap:6px; width:auto; min-width:0;
+}
+.mobile-runner .studio-local-badge {
+  font:600 10px/1.5 var(--font-mono); letter-spacing:.06em; text-transform:uppercase;
+  margin-right:6px;
+}
+.mobile-runner .studio-local-badge::before { background:var(--ok-indicator); }
+.mobile-runner .slot-chip {
+  min-height:var(--control-h); border:1px solid var(--control-border); border-radius:var(--radius-sm);
+  font:600 11px/1.4 var(--font-mono); letter-spacing:.045em; text-transform:uppercase;
+}
+.mobile-runner .syn-theme-btn { width:36px; height:36px; border-color:var(--control-border); }
+.mobile-runner .studio-top-nav {
+  order:3; display:flex; align-items:stretch; justify-content:flex-start;
+  overflow:auto; flex:1 0 100%; width:100%; min-width:0;
+  margin:0; padding:0; gap:2px; border-top:1px solid var(--rule);
+  scrollbar-width:thin;
+}
+.mobile-runner .studio-top-nav a {
+  flex:0 0 auto; min-height:40px; padding:10px 15px 9px; gap:7px;
+  font:600 13px/1.35 var(--font-sans); letter-spacing:-.005em;
+  border:1px solid transparent; border-bottom:2px solid transparent;
+  border-radius:0; color:var(--muted);
+}
+.mobile-runner .studio-top-nav a svg { width:16px; height:16px; }
+.mobile-runner .studio-top-nav a.active {
+  color:var(--brand-ink); background:transparent; border-color:transparent;
+  border-bottom-color:var(--legacy-brand-solid);
+}
+.mobile-runner .studio-top-nav a:hover { background:var(--brand-soft); color:var(--brand-ink); }
+.mobile-runner .studio-top-nav a:focus-visible { outline-offset:-3px; }
+.mobile-runner .studio-top-nav .count { font:700 10px/1.4 var(--font-mono); }
+/* Neutral panels and compact type hierarchy. No decorative red/card sidebars. */
+.mobile-runner .page { padding:12px 20px 56px; }
+.mobile-runner .page-title { font:800 24px/1.2 var(--font-sans); letter-spacing:-.03em; }
+.mobile-runner .page-sub { font:400 12.5px/1.45 var(--font-sans); color:var(--muted); margin-top:3px; }
+.mobile-runner .page-head { margin-bottom:14px; gap:10px; }
+.mobile-runner .crumb {
+  font:600 10.5px/1.5 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--dim);
+  margin-bottom:10px;
+}
+.mobile-runner .crumb .sep { color:var(--muted); }
+.mobile-runner .panel { border:1px solid var(--border); border-radius:6px; box-shadow:var(--shadow-sm); }
+.mobile-runner .panel:hover { transform:none; }
+.mobile-runner .panel-hd {
+  padding:9px 13px; min-height:42px; background:var(--surface);
+  border-bottom:1px solid var(--rule);
+}
+.mobile-runner .panel-title { font:600 13px/1.35 var(--font-sans); letter-spacing:-.01em; }
+.mobile-runner .panel-bd { padding:13px; }
+.mobile-runner .f-label,.mobile-runner .filter-bar .fl { font:500 12px/1.4 var(--font-sans); color:var(--muted); margin-bottom:4px; }
+.mobile-runner .sr-note { font-size:12px; line-height:1.5; }
+.mobile-runner :is(input:not([type=checkbox]),select,textarea) {
+  font-family:var(--font-sans); min-height:var(--control-h); font-size:13px;
+}
+.mobile-runner :is(input:not([type=checkbox]),select) {
+  padding:6px 10px;
+}
+.mobile-runner select { padding-right:30px; }
+.mobile-runner .search input { padding-left:34px; }
+.mobile-runner .btn {
+  border-radius:var(--radius); font:600 13px/1.35 var(--font-sans);
+  letter-spacing:-.005em; min-height:var(--control-h); padding:6px 12px;
+  box-shadow:var(--shadow-sm);
+}
+.mobile-runner .btn.primary,html.dark .mobile-runner .btn.primary,html.is-dark .mobile-runner .btn.primary {
+  background:#0066B3; border-color:#004F8C; color:#FFF;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),var(--shadow-sm);
+}
+.mobile-runner .btn.primary:hover:not(:disabled) { background:#004F8C; color:#FFF; box-shadow:var(--shadow); }
+.mobile-runner .btn.ghost { border-color:var(--control-border); }
+.mobile-runner .btn.ghost:hover:not(:disabled) { border-color:var(--brand); background:var(--brand-soft); color:var(--brand-ink); }
+.mobile-runner .btn-sm { font-size:12px; padding:5px 10px; }
+.mobile-runner .btn-lg { min-height:40px; padding:8px 16px; }
+.mobile-runner :is(.tag,.pill) {
+  font:700 10px/1.5 var(--font-mono); text-transform:uppercase; letter-spacing:.05em;
+  border-radius:4px; padding:2px 7px; white-space:normal; overflow-wrap:anywhere;
+}
+.mobile-runner .tag.env { color:var(--info-ink); background:var(--info-soft); border-color:var(--info-border); }
+.mobile-runner .tag.ok,.mobile-runner .pill.pass { color:var(--ok-ink); border-color:var(--ok-border); background:var(--ok-soft); }
+.mobile-runner .tag.warn,.mobile-runner .pill.running { color:var(--warn-ink); border-color:var(--warn-border); background:var(--warn-soft); }
+.mobile-runner :is(.tag.bad,.tag.err,.pill.fail,.pill.error) {
+  color:var(--err-ink); background:var(--err-soft); border-color:var(--border);
+}
+.mobile-runner .tag.purple { color:var(--purple-ink); background:var(--purple-soft); }
+.mobile-runner .chip { min-height:30px; }
+.mobile-runner .filter-bar { box-shadow:var(--shadow-sm); gap:8px; }
+.mobile-runner .group-hd { font:700 11px/1.5 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+.mobile-runner table thead th {
+  font:700 10px/1.45 var(--font-mono); text-transform:uppercase; letter-spacing:.08em;
+  background:var(--surface-2); color:var(--dim);
+}
+.mobile-runner .tbl-wrap { border-color:var(--border); border-radius:var(--radius); }
+/* Independent stat cards (not the newer metric strip). Explorer/history/detail
+   retain their existing grid dimensions/counts and every metric. */
+.mobile-runner .stats {
+  gap:10px; border:0; border-radius:0; background:transparent; overflow:visible;
+}
+.mobile-runner .stats>.stat {
+  position:relative; overflow:hidden; min-width:0;
+  padding:13px 16px 14px; background:var(--surface);
+  border:1px solid var(--border); border-radius:6px; box-shadow:var(--shadow-sm);
+  transition:box-shadow .15s ease;
+}
+.mobile-runner .stats>.stat::after {
+  content:""; position:absolute; bottom:0; left:0; right:0;
+  height:2px; background:var(--legacy-brand-solid);
+  transform:scaleX(0); transform-origin:left; transition:transform .15s ease;
+}
+.mobile-runner .stats>.stat .k { font:700 10px/1.45 var(--font-mono); color:var(--dim); letter-spacing:.12em; text-transform:uppercase; }
+.mobile-runner .stats>.stat .v { font:700 30px/1.1 var(--font-sans); letter-spacing:-.03em; font-variant-numeric:tabular-nums; margin-top:5px; }
+.mobile-runner .stats>.stat .s { font:400 12px/1.4 var(--font-sans); color:var(--muted); margin-top:5px; }
+@media(hover:hover) {
+  .mobile-runner .stats>.stat:hover { box-shadow:var(--shadow); }
+  .mobile-runner .stats>.stat:hover::after { transform:scaleX(1); }
+}
+/* Keep logs and toasts inverse in both themes, including search and controls. */
+.mobile-runner .terminal {
+  background:var(--inverse-bg); color:var(--studio-console-ink);
+  font:400 12px/1.7 var(--font-mono);
+}
+.mobile-runner .term-hd {
+  background:var(--inverse-surface); color:var(--inverse-muted);
+  border-bottom-color:var(--inverse-border);
+}
+.mobile-runner .term-hd input {
+  color:var(--inverse-ink); background:var(--inverse-bg);
+  border-color:#88858B; font-family:var(--font-mono);
+}
+.mobile-runner .term-hd input::placeholder { color:var(--inverse-muted); }
+.mobile-runner .term-hd label,.mobile-runner .term-hd .icon-btn { color:var(--inverse-muted); }
+.mobile-runner .term-hd .icon-btn:hover { color:var(--inverse-ink); background:var(--inverse-surface); border-color:#88858B; }
+.mobile-runner .terminal .line-pass { color:#79D88F; }
+.mobile-runner .terminal .line-fail,.mobile-runner .terminal .line-err { color:#FF9292; }
+.mobile-runner .terminal .line-info { color:#79B8FF; }
+.mobile-runner .terminal .line-warn { color:#FFBC7D; }
+.mobile-runner .terminal .line-sep,.mobile-runner .terminal .ph { color:var(--studio-console-muted); }
+.mobile-runner .toast,.mobile-runner .toast.err { background:var(--inverse-bg); color:var(--inverse-ink); border:1px solid var(--inverse-border); }
+.mobile-runner .toast.err { box-shadow:0 0 0 1px #FF9292,var(--shadow-lg); }
+/* Legacy selection/run rail, applied to the real suite configuration bar only.
+   Device Lab owns its own dock. The new ResizeObserver spacer remains active. */
+.mobile-runner .mobile-launch-workbench .run-cta,.mobile-runner .bulkbar {
+  background:var(--inverse-bg); color:var(--inverse-ink);
+  border:1px solid var(--inverse-border); border-top:2px solid #0066B3;
+}
+.mobile-runner .mobile-launch-workbench .run-cta .hint { color:var(--inverse-muted); }
+.mobile-runner .mobile-launch-workbench .run-cta :is(.hint b,.mobile-selection-summary) { color:var(--inverse-ink); }
+.mobile-runner .mobile-launch-workbench .run-cta .btn.ghost {
+  background:var(--inverse-surface); color:var(--inverse-ink); border-color:#88858B;
+}
+.mobile-runner .mobile-launch-workbench .run-cta .btn.ghost:hover:not(:disabled) {
+  color:#FFF; border-color:#79B8FF; background:var(--inverse-bg);
+}
+.mobile-runner .bulkbar b { color:#79B8FF; }
+.mobile-runner .mobile-launch-workbench .run-cta :focus-visible,.mobile-runner .term-hd :focus-visible {
+  outline-color:#79B8FF;
+}
+/* Queue is an opt-in panel, not a permanent sidebar. A narrow open queue joins
+   the shell flow before content; it never overlays the controls beneath it,
+   even with keyboard navigation. Desktop retains the existing reserved width. */
+.mobile-runner .rq { border-radius:var(--radius); background:var(--surface); }
+.mobile-runner .rq-hd { color:var(--ink-2); }
+.mobile-runner .rq-item[class] { border:1px solid var(--border); }
+@media(max-width:1099px) {
+  .mobile-runner .rq:not([hidden]):not(.min) {
+    position:static; width:auto; align-self:stretch; flex:none;
+    max-height:min(28dvh,220px); margin:8px 12px 0;
+    order:1; animation:none;
+  }
+  .mobile-runner .app-main { order:2; }
+  .mobile-runner .rq-hd { flex-shrink:0; }
+}
+@media(max-width:768px),(pointer:coarse) {
+  .mobile-runner .studio-top-nav a { min-height:44px; }
+  .mobile-runner :is(input:not([type=checkbox]),select,textarea) { min-height:44px; font-size:16px; }
+  .mobile-runner :is(.btn,.icon-btn,.chip,.slot-chip,.syn-theme-btn) { min-height:44px; }
+  .mobile-runner :is(.icon-btn,.slot-chip,.syn-theme-btn) { min-width:44px; }
+}
+@media(max-width:600px) {
+  .mobile-runner .syn-header { padding:8px 10px 0; gap:5px 7px; }
+  .mobile-runner .syn-logo { flex-basis:32px; width:32px; height:32px; }
+  .mobile-runner .syn-title { font-size:16px; line-height:1.22; }
+  .mobile-runner .syn-sub { font-size:9px; letter-spacing:.03em; }
+  .mobile-runner .syn-header-right { gap:4px; }
+  .mobile-runner .slot-chip { padding:4px; }
+  .mobile-runner .studio-top-nav a { padding:8px 12px; min-height:44px; justify-content:flex-start; font-size:12px; }
+  .mobile-runner .studio-top-nav .count { display:none; }
+  .mobile-runner .page { padding:12px 10px 48px; }
+  .mobile-runner .page-title { font-size:21px; }
+  .mobile-runner .page-sub { font-size:13px; }
+  .mobile-runner .stats { gap:6px; }
+  .mobile-runner .stats>.stat { padding:8px 10px; }
+  .mobile-runner .stats>.stat .v { font-size:24px; }
+  .mobile-runner .stats>.stat .s { font-size:11px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .mobile-runner .stats>.stat,.mobile-runner .stats>.stat::after { transition:none; }
+}
+
+/* Modal confirmations are above every mobile-only sticky run/dock control.
+   Disable dock pointer interception while a real shared confirmation is open,
+   including a viewport resize while the modal is mounting. */
+body.mobile-legacy-studio .modal-bg { z-index: 120; }
+body.mobile-legacy-studio .modal-bg .modal { max-height: calc(100dvh - 32px); overflow-y: auto; }
+body.mobile-legacy-studio:has(.modal-bg) .lab-launch-bar,
+body.mobile-legacy-studio:has(.modal-bg) .mobile-run-cta { pointer-events: none; }
+
+/* Final UIUX Pro Max polish: keep the approved Legacy hierarchy. Native help
+   is progressive disclosure, never a replacement for an important inline warning. */
+body.mobile-legacy-studio { --dim:#68666D; --faint:#6B6970; }
+html:is(.dark,.is-dark) body.mobile-legacy-studio { --dim:#96949C; --faint:#96949C; }
+.mobile-runner .mobile-help {
+  min-width:0; margin:6px 0; color:var(--muted);
+  font:400 12px/1.52 var(--font-sans); overflow-wrap:anywhere;
+}
+.mobile-runner .mobile-help > summary {
+  display:list-item; width:fit-content; max-width:100%; min-height:30px;
+  padding:5px 8px; margin:0; border:1px solid transparent; border-radius:var(--radius-sm);
+  color:var(--brand-ink); font-weight:600; cursor:pointer; list-style-position:inside;
+  line-height:1.5;
+}
+.mobile-runner .mobile-help > summary::marker { color:var(--brand-ink); font-size:.82em; }
+.mobile-runner .mobile-help > summary:hover { color:var(--brand-ink); background:var(--brand-soft); }
+.mobile-runner .mobile-help > summary:focus-visible {
+  outline:2px solid var(--brand-ink); outline-offset:2px;
+}
+.mobile-runner .mobile-help[open] > summary { background:var(--brand-soft); border-color:var(--brand-border); }
+.mobile-runner .mobile-help > div {
+  border-inline-start:2px solid var(--brand-border); padding:5px 10px;
+  margin:5px 0 3px 8px; color:var(--muted);
+}
+.mobile-runner .mobile-help > div :is(p,ul,ol) { margin-block:4px; }
+.mobile-runner .mobile-help > div :is(ul,ol) { padding-inline-start:20px; }
+.mobile-runner .mobile-help > div code { overflow-wrap:anywhere; }
+.mobile-runner .mobile-skip-link {
+  position:fixed; inset-block-start:6px; inset-inline-start:8px; z-index:150;
+  display:inline-flex; align-items:center; min-height:44px;
+  padding:8px 16px; border-radius:var(--radius); border:2px solid var(--brand-ink);
+  background:var(--surface); color:var(--brand-ink); font-weight:700;
+  transform:translateY(calc(-100% - 12px));
+}
+.mobile-runner .mobile-skip-link:focus { transform:none; outline:2px solid var(--brand-ink); outline-offset:2px; }
+.mobile-runner #sr-main:focus { outline:0; }
+body.mobile-legacy-studio .modal-bg .modal {
+  width:min(480px,calc(100vw - 24px)); overflow-wrap:anywhere;
+  overscroll-behavior:contain;
+}
+body.mobile-legacy-studio .modal-bg .modal :is(button,input,select,textarea) { max-width:100%; }
+body.mobile-legacy-studio:has(.modal-bg) .mobile-launch-workbench .run-cta { pointer-events:none; }
+.mobile-runner .studio-top-nav { scroll-padding-inline:8px; }
+.mobile-runner .studio-top-nav a { scroll-margin-inline:4px; }
+@media(max-width:768px),(pointer:coarse) {
+  .mobile-runner .mobile-help > summary {
+    min-height:44px; min-width:44px; padding:11px 9px;
+  }
+  .mobile-runner .studio-top-nav { gap:8px; }
+  .mobile-runner .studio-top-nav a { min-width:44px; }
+  .mobile-runner .modal-bg .modal .btn { min-height:44px; }
+}

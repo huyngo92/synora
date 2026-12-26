@@ -1,0 +1,143 @@
+/* Synora Studio design system. Opt-in via body.syn-studio. No simulator or other shell changes. */
+@import url("./synora-studio-foundation.css");
+/* Frame; the brand header is still the same shared shell and nav nodes are reused. */
+.syn-studio .syn-accent{height:3px;background:var(--brand)}
+.syn-studio .syn-header{min-height:64px;padding:10px 24px;gap:14px;flex-wrap:nowrap}
+.syn-studio .syn-logo{width:36px;height:36px}
+.syn-studio .syn-title{font:700 21px/1.15 var(--font-sans);letter-spacing:-.025em}
+.syn-studio .syn-title em{font-weight:700}
+.syn-studio .syn-sub{font:500 12px/1.35 var(--font-sans);text-transform:none;letter-spacing:0}
+.syn-studio .syn-header-right{margin-left:auto;width:auto;flex-wrap:nowrap}
+.syn-studio .syn-theme-btn{width:38px;height:38px}
+.syn-studio .studio-local-badge{font:600 12px/1.4 var(--font-sans);display:inline-flex;align-items:center;gap:6px;color:var(--muted);margin-right:7px;white-space:nowrap}
+.syn-studio .studio-local-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.syn-studio .slot-chip{min-height:36px;font:600 12px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;white-space:nowrap}
+.syn-studio .app-main{min-width:0;min-height:0;overflow:auto;scroll-padding:16px}
+.syn-studio .page{max-width:none;margin:0 auto;padding:24px 28px 56px;min-width:0}
+.syn-studio .page-head{align-items:center;gap:12px;margin-bottom:20px}
+.syn-studio .page-title{font:600 27px/1.22 var(--font-sans);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.syn-studio .page-sub{font:400 14px/1.5 var(--font-sans);letter-spacing:0;color:var(--muted);margin-top:5px}
+.syn-studio .crumb{font:500 12px/1.4 var(--font-sans);margin-bottom:12px}
+.syn-studio .panel{border-radius:var(--radius);box-shadow:none;margin-bottom:16px;min-width:0}
+.syn-studio .panel-hd{padding:12px 16px;background:var(--surface-2);min-height:48px;gap:10px}
+.syn-studio .panel-title{font:600 15px/1.35 var(--font-sans);letter-spacing:0;color:var(--ink)}
+.syn-studio .panel-bd{padding:16px}
+.syn-studio .sr-note{font:400 13px/1.5 var(--font-sans);color:var(--muted);letter-spacing:0}
+.syn-studio .f-label{font:600 13px/1.4 var(--font-sans);text-transform:none;letter-spacing:0;color:var(--ink-2);margin-bottom:6px}
+.syn-studio :is(input:not([type=checkbox]),select,textarea){font:400 14px/1.4 var(--font-sans);min-height:38px}
+.syn-studio input::placeholder,.syn-studio textarea::placeholder{color:var(--dim);opacity:1}
+.syn-studio .btn{font:600 13px/1.25 var(--font-sans);letter-spacing:0;min-height:38px;border-radius:5px;transition:background-color .15s,color .15s,border-color .15s;cursor:pointer}
+.syn-studio .btn:disabled{cursor:not-allowed}
+.syn-studio .btn.primary{background:var(--brand);color:#fff}
+html.dark .syn-studio .btn.primary,html.is-dark .syn-studio .btn.primary{color:#102238}
+.syn-studio .btn.primary:hover:not(:disabled){background:var(--brand-dark)}
+.syn-studio :is(a,button,input,select,textarea,[role=button],[role=link]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.syn-studio .tag,.syn-studio .pill{font:600 12px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;white-space:normal;padding:3px 8px;border-radius:4px}
+.syn-studio .tag.ok{color:var(--ok);background:var(--ok-soft)}
+.syn-studio .tag.warn{color:var(--warn);background:var(--warn-soft)}
+.syn-studio .tag.err{color:var(--err);background:var(--err-soft)}
+.syn-studio :is(.tag,.pill,.chip) svg{flex:none}
+.syn-studio .chip{font:500 12.5px/1.35 var(--font-sans);min-height:30px;cursor:pointer}
+.syn-studio .chip.on{background:var(--brand);border-color:var(--brand)}
+html.dark .syn-studio .chip.on,html.is-dark .syn-studio .chip.on{color:#102238}
+/* Test Explorer: grouped, scan-friendly rows rather than a collection of giant cards. */
+.syn-studio .stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px}
+.syn-studio .stat{border:0;border-radius:0;padding:12px 14px;box-shadow:none;min-width:0}
+.syn-studio .stat .k{font:500 12px/1.4 var(--font-sans);text-transform:none;letter-spacing:0;color:var(--muted)}
+.syn-studio .stat .v{font:600 26px/1.24 var(--font-sans);font-variant-numeric:tabular-nums;letter-spacing:-.025em;margin-top:5px}
+.syn-studio .stat .s{font:400 12px/1.35 var(--font-sans);color:var(--dim);margin-top:4px}
+.syn-studio #sr-filter-bar{margin-bottom:16px}
+.syn-studio .filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;gap:10px}
+.syn-studio .filter-bar .fl{font:600 12px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:var(--muted)}
+.syn-studio .group{margin-bottom:18px}
+.syn-studio .group-hd{font:600 13px/1.4 var(--font-sans);letter-spacing:.025em;margin:0 0 7px;color:var(--ink-2)}
+.syn-studio .suite-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+.syn-studio .suite-card{display:grid;grid-template-columns:minmax(230px,1.5fr) minmax(130px,1fr) minmax(145px,.85fr) 22px;gap:12px;align-items:center;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:13px 16px;box-shadow:none;min-height:68px;min-width:0}
+.syn-studio .suite-card:last-child{border-bottom:0}
+.syn-studio .suite-card:hover{background:var(--surface-2);transform:none;box-shadow:none}
+.syn-studio .suite-card:focus-visible{outline-offset:-3px}
+.syn-studio .suite-head{min-width:0;padding:0}
+.syn-studio .suite-name{font:600 15px/1.35 var(--font-sans);letter-spacing:0;overflow-wrap:anywhere}
+.syn-studio .suite-path{font:400 11.5px/1.4 var(--font-mono);color:var(--dim)}
+.syn-studio .suite-owner{font-size:12px;color:var(--muted)}
+.syn-studio .suite-envs{min-width:0}
+.syn-studio .suite-last{margin:0;padding:0;border:0;font:400 13px/1.4 var(--font-sans);min-width:0;gap:7px;flex-wrap:wrap}
+.syn-studio .suite-last .r{font:500 12px var(--font-mono)}
+.syn-studio .suite-go{position:static;grid-column:4;grid-row:1;width:22px;height:22px;border-radius:3px;color:var(--dim)}
+.syn-studio .suite-card .suite-head{grid-column:1;grid-row:1}.syn-studio .suite-card .suite-envs{grid-column:2;grid-row:1}.syn-studio .suite-card .suite-last{grid-column:3;grid-row:1}
+/* Run configuration and suite context */
+.syn-studio .run-layout{grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:18px}
+.syn-studio .cfg-grid{gap:12px}
+.syn-studio .cfg-row{margin-bottom:14px}
+.syn-studio .run-cta{padding:14px 16px;background:var(--surface-2);gap:12px}
+.syn-studio .run-cta .hint{font:400 13px/1.5 var(--font-sans);color:var(--muted);min-width:0}
+.syn-studio .run-cta .btn-lg{min-height:42px;padding:10px 16px}
+.syn-studio .facts{display:grid;grid-template-columns:1fr;gap:1px}
+.syn-studio .fact{padding:12px 15px}
+.syn-studio .fact .k{font:500 12px/1.4 var(--font-sans);text-transform:none;letter-spacing:0;color:var(--muted)}
+.syn-studio .fact .v{font:600 15px/1.4 var(--font-sans);letter-spacing:0;overflow-wrap:anywhere;margin-top:3px}
+/* Run history & terminal: calm high-contrast semantic surfaces, code uses mono. */
+.syn-studio table{font:400 14px/1.4 var(--font-sans)}
+.syn-studio th{font:600 12px/1.35 var(--font-sans);text-transform:none;letter-spacing:0;padding:12px 10px;color:var(--muted)}
+.syn-studio td{padding:12px 10px}
+.syn-studio td .b,.syn-studio .mini-run .b{font:400 12px/1.4 var(--font-mono)}
+.syn-studio td.num{font-size:12px}
+.syn-studio .detail-head{padding:16px 18px}
+.syn-studio .detail-head h2{font:600 22px/1.3 var(--font-sans)}
+.syn-studio .meta-line{font:400 13px/1.45 var(--font-sans);color:var(--muted)}
+.syn-studio .term-hd{background:var(--studio-console-top);border-color:var(--border);font:600 12px/1.4 var(--font-sans);color:var(--studio-console-ink);text-transform:none;letter-spacing:0}
+.syn-studio .term-hd input{background:var(--studio-console);color:var(--studio-console-ink);font:400 12px var(--font-mono);min-height:30px}
+.syn-studio .terminal{background:var(--studio-console);font:400 13px/1.7 var(--font-mono);color:var(--studio-console-ink);min-height:330px}
+.syn-studio .terminal .ph{color:var(--studio-console-muted)}
+.syn-studio .stats:has(.stat:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+.syn-studio .tbl-wrap .row-actions{flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.syn-studio .tbl-wrap .row-actions a[data-studio-labelled]{width:auto;padding:6px 9px;min-height:32px;gap:5px;font:600 12px/1.3 var(--font-sans);border:1px solid var(--border-strong);border-radius:4px;display:inline-flex;align-items:center;color:var(--brand)}
+.syn-studio .tbl-wrap .row-actions a[data-studio-labelled] svg{height:13px;width:13px}
+.syn-studio .tbl-wrap .row-actions a[data-studio-labelled]:hover{background:var(--brand-soft);border-color:var(--brand)}
+@media(max-width:1100px){.syn-studio .page{padding:20px}.syn-studio .stats{grid-template-columns:repeat(3,minmax(0,1fr))}.syn-studio .suite-card{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 20px}.syn-studio .suite-card .suite-envs{grid-column:1;grid-row:2}.syn-studio .suite-card .suite-last{grid-column:2;grid-row:1/3}.syn-studio .suite-go{grid-column:3;grid-row:1/3}}
+@media(max-width:860px){.syn-studio.syn-page{height:auto;min-height:100%;overflow:auto}.syn-studio .app-main{overflow:visible}.syn-studio .run-layout{grid-template-columns:1fr}.syn-studio .syn-header{padding:10px 16px}.syn-studio .studio-local-badge{display:none}}
+@media(max-width:600px){.syn-studio{font-size:16px}.syn-studio .syn-header{padding:10px 12px;gap:9px;flex-wrap:wrap}.syn-studio .syn-logo{width:30px;height:30px}.syn-studio .syn-title{font-size:17px}.syn-studio .syn-sub{font-size:11px}.syn-studio .slot-chip{display:inline-flex;min-width:44px;min-height:44px;justify-content:center;padding:7px}.syn-studio .slot-chip #sr-slot-text{display:none}.syn-studio .syn-theme-btn{width:44px;height:44px}.syn-studio .page{padding:16px 12px 48px}.syn-studio .page-title{font-size:24px}.syn-studio .page-sub{font-size:14px}.syn-studio .page-head>.toolbar{width:100%;flex-wrap:wrap}.syn-studio .search{flex:1;min-width:0}.syn-studio .search input{width:100%}.syn-studio .stats,.syn-studio .stats:has(.stat:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.syn-studio .stat{padding:10px 12px}.syn-studio :is(.btn,input:not([type=checkbox]),select){min-height:44px}.syn-studio .chip{min-height:36px}.syn-studio .suite-card{grid-template-columns:minmax(0,1fr) 20px;gap:6px;padding:12px}.syn-studio .suite-card .suite-head{grid-column:1;grid-row:1}.syn-studio .suite-card .suite-envs{grid-column:1;grid-row:2}.syn-studio .suite-card .suite-last{grid-column:1;grid-row:3}.syn-studio .suite-go{grid-column:2;grid-row:1/4}.syn-studio :is(.term-hd,.detail-actions,.cfg-grid,.run-cta,.page-head,.filter-bar,.toolbar){flex-wrap:wrap}.syn-studio .detail-head .main{min-width:0}.syn-studio .tbl-wrap{max-width:100%;overflow:auto}.syn-studio .tbl-wrap .row-actions a[data-studio-labelled]{min-height:44px}.syn-studio .scr-tools .search input{width:100%}}
+@media(prefers-reduced-motion:reduce){.syn-studio *,.syn-studio *::before,.syn-studio *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Brand blue is intentionally lighter in dark mode; keep selected-control
+   foregrounds and checkbox ticks dark enough for text/non-text contrast. */
+html.dark .syn-studio .seg button.on,html.is-dark .syn-studio .seg button.on{color:#102238}
+html.dark .syn-studio input[type=checkbox]:checked::after,html.is-dark .syn-studio input[type=checkbox]:checked::after{border-color:#102238}
+.syn-studio .seg button{min-height:30px}
+.syn-studio .scr-wrap,.syn-studio .step-scroll{max-width:100%;overflow:auto}
+@media(max-width:600px){.syn-studio .seg button{min-height:40px}}
+
+/* Full-width Studio navigation, matching the existing shared header ordering. */
+.syn-studio .studio-top-nav{display:flex;align-items:center;justify-content:center;gap:5px;margin:0 0 0 18px;padding:0;min-width:0;flex:0 1 auto;width:auto}
+.syn-studio .studio-top-nav a{min-height:40px;padding:8px 12px;border-radius:5px;gap:8px;white-space:nowrap;font-size:14px;font-weight:500;border:1px solid transparent;color:var(--muted)}
+.syn-studio .studio-top-nav a svg{width:17px;height:17px;flex:none}
+.syn-studio .studio-top-nav a.active{color:var(--brand);background:var(--brand-soft);font-weight:600;border-color:var(--brand-tint)}
+.syn-studio .studio-top-nav .count{margin-left:1px}
+.syn-studio .rq{top:calc(var(--studio-header-height,64px) + 11px);max-height:calc(100dvh - var(--studio-header-height,64px) - 32px)}
+/* Cards/boxes keep uniform neutral outlines. Failure remains explicit in
+   status text, icons, dots, badge fill and progress; no decorative red rails. */
+.syn-studio .detail-head[class],.syn-studio .rq-item[class]{border:1px solid var(--border)}
+.syn-studio .rq-item:hover{border-color:var(--brand)}
+.syn-studio :is(.pill.fail,.pill.error,.tag.bad,.tag.err){border-color:var(--border)}
+.syn-studio .btn.danger{border-color:var(--border-strong);color:var(--err)}
+.syn-studio .btn.danger:hover:not(:disabled){background:var(--err-soft);color:var(--err);border-color:var(--border-strong)}
+.syn-studio .icon-btn.del:hover{border-color:var(--border-strong)}
+.syn-studio .cg-status.rec{border-color:var(--border)}
+html.dark .syn-studio .seg button.on,html.is-dark .syn-studio .seg button.on{color:#102238}
+html.dark .syn-studio input[type=checkbox]:checked::after,html.is-dark .syn-studio input[type=checkbox]:checked::after{border-color:#102238}
+@media(max-width:1100px){
+ .syn-studio .syn-header{flex-wrap:wrap;gap:9px 14px}
+ .syn-studio .studio-top-nav{order:3;width:100%;flex:1 0 100%;justify-content:flex-start;margin:0}
+ .syn-studio .studio-top-nav a{min-height:40px}
+ .syn-studio .syn-header-right{margin-left:auto;width:auto}
+}
+@media(max-width:600px){
+ .syn-studio .studio-top-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:3px}
+ .syn-studio .studio-top-nav a{min-height:44px;justify-content:center;font-size:12px;padding:8px 3px;gap:4px}
+ .syn-studio .studio-top-nav a svg{width:15px;height:15px}
+ .syn-studio .studio-top-nav .count{display:none}
+}
+
+@media(max-width:600px){.syn-studio .syn-brand-text{flex:1 1 0;min-width:0}.syn-studio .syn-title{overflow:hidden;text-overflow:ellipsis}.syn-studio .syn-header-right{flex:0 0 auto}.syn-studio .stats>.stat:last-child:nth-child(odd){grid-column:1/-1}}
+/* A six-metric detail strip (e.g. API request total duration) is one
+   complete row on wide screens rather than leaving an empty gray track. */
+@media(min-width:1101px){.syn-studio #sr-detail-stats:has(.stat:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}}

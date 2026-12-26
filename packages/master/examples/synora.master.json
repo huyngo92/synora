@@ -1,0 +1,1 @@
+{"tools":{"api":{"endpoint":"http://127.0.0.1:7733"},"web":{"endpoint":"http://127.0.0.1:7734"},"database":{"endpoint":"http://127.0.0.1:7735"},"mobile":{"endpoint":"http://127.0.0.1:7737"}},"httpOrigins":[],"allowSchedules":false}

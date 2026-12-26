@@ -1,0 +1,32 @@
+{
+  "name": "synora-workspace",
+  "version": "2.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "check:release": "node scripts/check-release.cjs",
+    "studio:api": "node packages/api/studio/index.js",
+    "studio:web": "node packages/web/studio/index.js",
+    "studio:db": "node packages/db/studio/index.js",
+    "studio:master": "node packages/master/studio/index.js",
+    "studio:mobile": "node packages/mobile/studio/index.js",
+    "studio:all": "node scripts/studio-all.cjs",
+    "test:studios": "node --test tests/studio-launcher.test.cjs tests/studio-default.test.cjs",
+    "mcp": "node packages/mcp/bin/synora-mcp.js",
+    "test:mcp": "node --test packages/mcp/tests/*.test.mjs",
+    "check:source": "python3 scripts/scan-source.py",
+    "check:install": "node scripts/verify-install.cjs",
+    "studio": "node scripts/studio-all.cjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

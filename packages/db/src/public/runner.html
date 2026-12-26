@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Synora DB Testing</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/synora-logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/synora-logo-32.png">
+  <link rel="apple-touch-icon" href="/assets/synora-logo-192.png">
+  <script src="/assets/synora-theme.js"></script>
+  <script src="/assets/branding.js" defer></script>
+  <link rel="stylesheet" href="/synora-ui/synora-runner.css">
+  <link rel="stylesheet" href="/assets/synora-shell.css">
+  <style>
+    .scr-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .scr-tools .search input { width: 260px; }
+    .scr-wrap { border: 1px solid var(--border); border-radius: var(--radius); max-height: 460px; overflow: auto; }
+    .scr-wrap table th { position: sticky; top: 0; }
+    .scr-wrap td { padding: 7px 12px; }
+    .scr-wrap tbody tr { cursor: pointer; }
+    .scr-id { font: 500 11.5px var(--font-mono); color: var(--ink); word-break: break-all; }
+    .scr-lb { font-size: 11.5px; color: var(--dim); }
+    .scr-own { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+    .scr-own.inh { font-weight: 400; color: var(--dim); }
+    .scr-own small { display: block; font: 500 10px var(--font-mono); color: var(--dim); }
+    .res-row.has-data { cursor: pointer; }
+    .step-block { margin-bottom: 10px; }
+    .step-block-hd { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .step-err { color: var(--err); font-size: 12px; }
+    .step-scroll { overflow-x: auto; max-width: 100%; }
+  </style>
+  <link rel="stylesheet" href="/synora-ui/synora-studio-fonts.css">
+  <link rel="stylesheet" href="/synora-ui/synora-studio.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy-log.css">
+  <style>
+    .syn-legacy-studio .db-selection-heading { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+    .syn-legacy-studio .db-selection-heading .f-label { margin:0; font:700 11px/1.4 var(--font-mono); text-transform:uppercase; letter-spacing:.08em; }
+    .syn-legacy-studio #db-selcount { font:600 12px/1.45 var(--font-mono); color:var(--brand-ink); }
+    .syn-legacy-studio .scr-tools { gap:8px; }
+    .syn-legacy-studio .scr-tools .search { flex:1 1 180px; min-width:0; max-width:320px; margin-left:auto; }
+    .syn-legacy-studio .scr-tools .search input { width:100%; min-width:0; }
+    .syn-legacy-studio .run-layout>* { min-width:0; }
+    .syn-legacy-studio #sr-cfg,.syn-legacy-studio #sr-run-main { min-width:0; }
+    .syn-legacy-studio .scr-wrap { width:100%; min-width:0; scrollbar-width:thin; }
+    .syn-legacy-studio .scr-wrap table { min-width:540px; width:100%; border-collapse:collapse; }
+    .syn-legacy-studio .scr-wrap th { z-index:1; }
+    .syn-legacy-studio .scr-wrap td { padding:8px 10px; vertical-align:middle; }
+    .syn-legacy-studio .scr-wrap tbody tr:has(input:checked) { background:var(--brand-soft); }
+    .syn-legacy-studio .scr-wrap input[type=checkbox] { width:18px; height:18px; accent-color:var(--legacy-brand-solid); cursor:pointer; }
+    .syn-legacy-studio .scr-id { font:500 12px/1.5 var(--font-mono); overflow-wrap:anywhere; word-break:normal; }
+    .syn-legacy-studio .scr-lb { line-height:1.5; color:var(--muted); }
+    .syn-legacy-studio .scr-own { white-space:normal; overflow-wrap:anywhere; }
+    .syn-legacy-studio .db-table-scroll { max-width:100%; min-width:0; overflow:auto; scrollbar-width:thin; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl { min-width:650px; width:100%; table-layout:fixed; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl>thead>tr>th:first-child { width:35%; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl>thead>tr>th:nth-child(2) { width:104px; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl>thead>tr>th:nth-child(3) { width:100px; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl>thead>tr>th:last-child { width:128px; }
+    .syn-legacy-studio .db-table-scroll>.sr-tbl>tbody>tr>td { overflow-wrap:anywhere; }
+    .syn-legacy-studio .step-block-hd { flex-wrap:wrap; overflow-wrap:anywhere; }
+    .syn-legacy-studio .step-scroll { scrollbar-width:thin; }
+    .syn-legacy-studio .debug-bar { border-color:var(--border); padding:10px 12px; background:var(--surface); }
+    .syn-legacy-studio .debug-bar .t { min-width:0; overflow-wrap:anywhere; }
+    .syn-legacy-studio .debug-bar .t b { overflow-wrap:anywhere; }
+    .syn-legacy-studio .db-table-scroll:focus-visible,.syn-legacy-studio .scr-wrap:focus-visible { outline:2px solid var(--brand-ink); outline-offset:-2px; }
+    @media(max-width:860px) { .syn-legacy-studio .run-layout { grid-template-columns:minmax(0,1fr); } }
+    @media(max-width:600px) {
+      .syn-legacy-studio .scr-tools .search { flex-basis:100%; max-width:none; margin-left:0; }
+      .syn-legacy-studio .db-selection-heading { flex-basis:100%; }
+      .syn-legacy-studio .scr-wrap td { padding:7px 8px; }
+      .syn-legacy-studio .debug-bar .t { flex:1 1 100%; }
+      .syn-legacy-studio .run-cta { flex-wrap:wrap; justify-content:flex-end; }
+      .syn-legacy-studio .run-cta .hint { flex:1 0 100%; min-width:0; width:100%; text-align:left; }
+    }
+  </style>
+</head>
+<body class="syn-page syn-studio syn-legacy-studio" data-studio-tool="Jest · database validation">
+
+<div class="syn-accent"></div>
+<header class="syn-header">
+  <img class="syn-logo" src="/assets/synora-logo.svg" alt="Synora" width="42" height="42">
+  <div class="syn-brand-text">
+    <div class="syn-title">Synora <em>DB Testing</em></div>
+    <div class="syn-sub">SQL<span class="sep">·</span>Oracle · MSSQL · Postgres<span class="sep">·</span>Database Studio</div>
+  </div>
+  <div class="syn-header-right">
+    <button class="syn-theme-btn" data-syn-theme aria-label="Đổi giao diện sáng hoặc tối"></button>
+  </div>
+</header>
+
+<script src="/synora-ui/synora-runner.js"></script>
+<script>
+(function () {
+  const { ICON } = SynoraRunner;
+  const detailCache = new Map();   // suiteId → detail (scripts)
+
+  // Dashboard chỉ hiện suite — danh sách script nằm ở màn Run
+  const toSuite = (s) => ({
+    id: s.id, name: s.name, group: s.folder || 'root', path: 'suites/' + s.relativePath,
+    envs: s.env || [], envInferred: !!s.envInferred, active: s.active !== false, count: s.count,
+    owners: s.owner || [], ownerExtra: s.scriptOwners || [],
+  });
+  const ownerText = (s) => (s.owner || []).join(', ');
+  function ownerCell(s, esc) {
+    if (!(s.owner || []).length) return '<span class="scr-own inh">—</span>';
+    return s.ownerInherited
+      ? `<span class="scr-own inh" title="Kế thừa owner của suite">${esc(ownerText(s))}<small>theo suite</small></span>`
+      : `<span class="scr-own" title="owner: khai báo riêng cho script trong file suite">${esc(ownerText(s))}</span>`;
+  }
+  const dbText = (s) => s.db || (s.source_db ? `${s.source_db} → ${s.target_db}` : '');
+  function dbTagClass(db) {
+    const d = String(db || '').toLowerCase();
+    if (d.includes('mssql') || d === 'mss') return 'env';
+    if (d.includes('postgres') || d.startsWith('pg_')) return 'ok';
+    if (d.includes('oracle')) return 'warn';
+    return '';
+  }
+  async function suiteDetail(ctx, id) {
+    if (!detailCache.has(id)) detailCache.set(id, await ctx.api('GET', '/api/suite/' + id.split('/').map(encodeURIComponent).join('/')));
+    return detailCache.get(id);
+  }
+
+  function norm(raw) {
+    const res = raw.scriptResults || [];
+    const pass = res.filter((r) => r.status === 'PASS').length;
+    const scope = (raw.selectedCount ? `${raw.selectedCount}/${raw.totalCount} script` : (raw.totalCount ? `${raw.totalCount} script` : ''))
+      + (raw.debug ? ' · debug' : '');
+    const links = [];
+    if (typeof raw.allureReportPath === 'string' && /^\/reports\/allure\/[A-Za-z0-9_-]+\/allure\.html$/.test(raw.allureReportPath)) links.push({ label: 'Allure 3', href: raw.allureReportPath, primary: true });
+    if (raw.reportHtmlFile) links.push({ label: 'HTML report', href: '/reports/' + encodeURIComponent(raw.reportHtmlFile), primary: !links.length });
+    if (raw.reportHtmlFile) links.push({ label: 'PDF', href: '/reports/pdf/' + encodeURIComponent(raw.id), download: true });
+    if (raw.reportExcelFile) links.push({ label: 'Excel', href: '/reports/' + encodeURIComponent(raw.reportExcelFile), download: true });
+    const meta = [];
+    if (raw.debug) meta.push({ k: 'Mode', v: 'Debug' });
+    if (raw.vars && raw.vars.length) meta.push({ k: 'Vars', v: raw.vars.map((v) => '{{' + v + '}}').join(' ') });
+    if (raw.interrupted) meta.push({ k: 'Ghi chú', v: 'server dừng giữa chừng' });
+    return {
+      // jest thoát code 1 khi có script fail → vẫn là run hoàn tất (Có fail), không phải lỗi
+      id: raw.id, status: raw.status === 'error' && res.length && !raw.cancelled ? 'done' : raw.status, cancelled: raw.cancelled, queuedAt: raw.queuedAt, startedAt: raw.startedAt, endedAt: raw.endedAt,
+      exitCode: raw.exitCode, queuePosition: raw.queuePosition,
+      suiteId: raw.suiteId, suiteName: raw.suiteName, suitePath: raw.suiteFile ? 'suites/' + raw.suiteFile : '',
+      env: raw.env || '', scope, meta, links,
+      summary: res.length ? { total: res.length, pass, fail: res.length - pass } : null,
+    };
+  }
+
+  /* ── Run screen: chọn script + Run / Debug ───────────────────────────── */
+  async function runScreen(suite, el, ctx) {
+    const { esc } = ctx;
+    const d = await suiteDetail(ctx, suite.id);
+    const scripts = d.scripts || [];
+    const sel = new Set(scripts.map((s) => s.jestId));
+    let q = '';
+    el.innerHTML = `
+      <div class="scr-tools">
+        <div class="db-selection-heading"><span class="f-label">Scripts</span><span class="sr-note" id="db-selcount" aria-live="polite"></span></div>
+        <div class="search">${ICON.search}<input id="db-q" placeholder="Lọc script / owner…" aria-label="Lọc script"></div>
+        <button class="btn ghost btn-sm" id="db-all">Chọn tất cả</button>
+        <button class="btn ghost btn-sm" id="db-none">Bỏ chọn</button>
+      </div>
+      <div class="scr-wrap" tabindex="0" role="region" aria-label="Danh sách script có thể cuộn"><table>
+        <thead><tr><th style="width:34px"><input type="checkbox" id="db-chk-all" aria-label="Chọn tất cả"></th><th>Script</th><th>DB / kết nối</th><th>Owner</th><th style="width:68px">Data</th></tr></thead>
+        <tbody id="db-rows"></tbody>
+      </table></div>
+      <details class="syn-legacy-help"><summary>Hướng dẫn chọn script · Run / Debug</summary><div>
+        <p>Run: chạy các script đã chọn theo thứ tự của suite. Debug: chạy từng script, dừng sau mỗi script để kiểm tra; dùng Next / Continue all ở chi tiết run.</p>
+        <p>Chọn tất cả / Bỏ chọn áp dụng toàn bộ suite, kể cả script đang ẩn do bộ lọc. Data file được mở khi bấm nút Sửa data.</p>
+      </div></details>`;
+
+    function paint(focusId) {
+      const ql = q.toLowerCase();
+      const vis = scripts.filter((s) => !ql || (s.jestId + ' ' + (s.label || '') + ' ' + dbText(s) + ' ' + ownerText(s)).toLowerCase().includes(ql));
+      document.getElementById('db-rows').innerHTML = vis.map((s) => {
+        const db = dbText(s);
+        return `<tr data-id="${esc(s.jestId)}">
+          <td><input type="checkbox" data-db-select ${sel.has(s.jestId) ? 'checked' : ''} aria-label="Chọn script ${esc(s.jestId)}"></td>
+          <td><div class="scr-id">${esc(s.jestId)}</div>${s.label ? `<div class="scr-lb">${esc(s.label)}</div>` : ''}</td>
+          <td>${db ? `<span class="tag ${dbTagClass(db)}">${esc(db)}</span>` : '—'}</td>
+          <td>${ownerCell(s, esc)}</td>
+          <td>${s.dataFile ? `<button class="icon-btn" data-edit="${esc(s.dataFile)}" title="Sửa data: ${esc(s.dataFile)}">${ICON.edit}</button>` : ''}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="sr-note" style="text-align:center;padding:18px">Không có script khớp</td></tr>';
+      const all = document.getElementById('db-chk-all');
+      all.checked = sel.size === scripts.length && scripts.length > 0;
+      all.indeterminate = sel.size > 0 && sel.size < scripts.length;
+      document.getElementById('db-selcount').textContent = `${sel.size}/${scripts.length} đã chọn`;
+      ctx.refreshHint();
+      if (focusId) document.getElementById('db-rows').querySelector('tr[data-id="' + CSS.escape(focusId) + '"] [data-db-select]')?.focus({preventScroll:true});
+    }
+    document.getElementById('db-rows').addEventListener('click', (e) => {
+      const ed = e.target.closest('[data-edit]');
+      if (ed) { e.stopPropagation(); editDataFile(ctx, ed.dataset.edit); return; }
+      if (e.target.closest('[data-db-select]')) return;
+      const tr = e.target.closest('tr[data-id]');
+      if (!tr) return;
+      const id = tr.dataset.id;
+      sel.has(id) ? sel.delete(id) : sel.add(id);
+      paint();
+    });
+    document.getElementById('db-rows').addEventListener('change', (e) => {
+      if (!e.target.matches('[data-db-select]')) return;
+      const id = e.target.closest('tr[data-id]').dataset.id;
+      e.target.checked ? sel.add(id) : sel.delete(id);
+      paint(id);
+    });
+    document.getElementById('db-chk-all').addEventListener('change', (e) => { scripts.forEach((s) => e.target.checked ? sel.add(s.jestId) : sel.delete(s.jestId)); paint(); });
+    document.getElementById('db-all').onclick = () => { scripts.forEach((s) => sel.add(s.jestId)); paint(); };
+    document.getElementById('db-none').onclick = () => { sel.clear(); paint(); };
+    document.getElementById('db-q').addEventListener('input', (e) => { q = e.target.value; paint(); });
+    paint();
+
+    const body = (debug) => ({
+      suiteId: suite.id,
+      scriptIds: sel.size < scripts.length ? scripts.filter((s) => sel.has(s.jestId)).map((s) => s.jestId) : [],
+      debug: !!debug,
+    });
+    return {
+      buttons: [{ label: 'Debug', icon: 'bug', value: 'debug', openDetail: true }],
+      getBody: (v) => body(v === 'debug'),
+      meta: (b) => ({ scope: (b.scriptIds.length ? `${b.scriptIds.length}/${scripts.length} script` : `${scripts.length} script`) + (b.debug ? ' · debug' : '') }),
+      hint: () => sel.size ? { html: `<b>${sel.size}/${scripts.length}</b> script sẽ chạy` } : { block: 'Chọn ít nhất 1 script' },
+    };
+  }
+
+  async function editDataFile(ctx, file) {
+    const { esc } = ctx;
+    let content = '';
+    try { content = (await ctx.api('GET', '/api/file?path=' + encodeURIComponent(file))).content; }
+    catch (e) { ctx.toast(e.message, 'err'); return; }
+    const saved = await ctx.modal({
+      title: 'Sửa data file', sub: file, wide: true,
+      html: `<textarea class="code" spellcheck="false">${esc(content)}</textarea>`,
+      buttons: [{ label: 'Huỷ', value: null }, { label: ICON.save + ' Lưu', cls: 'primary', value: 'save' }],
+      onMount: (box) => box.querySelector('textarea').focus(),
+      beforeClose: async (v, box) => {
+        if (v !== 'save') return true;
+        await ctx.api('PUT', '/api/file', { path: file, content: box.querySelector('textarea').value });
+        return true;
+      },
+    });
+    if (saved === 'save') ctx.toast('Đã lưu ' + file);
+  }
+
+  async function suiteFacts(suite, ctx) {
+    const d = await suiteDetail(ctx, suite.id);
+    const scripts = d.scripts || [];
+    const dbs = new Set(scripts.map(dbText).filter(Boolean));
+    return [
+      { k: 'Script', v: scripts.length },
+      { k: 'Kết nối DB', v: dbs.size },
+      { k: 'Data file', v: scripts.filter((s) => s.dataFile).length },
+      { k: 'Nhóm', v: suite.group },
+    ];
+  }
+
+  /* ── Detail: debug bar + bảng kết quả theo script (kèm dữ liệu dòng) ─── */
+  function renderDetail(run, el, ctx) {
+    const { esc } = ctx;
+    const open = new Set();
+    let timer = null, disposed = false, debugPending = false, debugAction = false, lastDebugMarkup = '';
+    el.innerHTML = '<div id="db-debug"></div><div id="db-results"></div>';
+
+    async function pollDebug() {
+      const r = ctx.run(run.id);
+      const box = el.querySelector('#db-debug');
+      if (!box || !el.isConnected || disposed || debugPending || debugAction) return;
+      if (!r || !r.raw.debug || !ctx.isActive(r) || r.status !== 'running') { box.innerHTML = ''; return; }
+      try {
+        debugPending = true;
+        const st = await ctx.api('GET', '/api/run/' + encodeURIComponent(run.id) + '/debug/state');
+        if (disposed || !box.isConnected || debugAction || !ctx.isActive(ctx.run(run.id))) return;
+        if (!st.debugMode) { box.innerHTML = ''; return; }
+        const markup = `<div class="debug-bar">
+          <span class="pill ${st.isPaused ? 'queued' : 'running'}">${st.isPaused ? '⏸ Đang dừng' : '▶ Đang chạy'}</span>
+          <div class="t">Script <b>${(st.currentIdx ?? 0) + 1}/${st.totalScripts ?? '?'}</b> · <b>${esc(st.currentScript || '—')}</b></div>
+          ${st.isPaused ? `<button class="btn primary btn-sm" data-dbg="next">${ICON.next} Next</button>
+          <button class="btn ghost btn-sm" data-dbg="continue">${ICON.play} Continue all</button>` : ''}
+        </div>`;
+        if (lastDebugMarkup !== markup || !box.firstElementChild) { box.innerHTML = markup; lastDebugMarkup = markup; }
+      } catch { /* ignore */ } finally { debugPending = false; }
+    }
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-dbg]');
+      if (b) {
+        if (debugAction) return;
+        debugAction = true;
+        el.querySelectorAll('[data-dbg]').forEach(button => button.disabled = true);
+        try { await ctx.api('POST', '/api/run/' + encodeURIComponent(run.id) + '/debug/' + b.dataset.dbg); } catch (err) { ctx.toast(err.message, 'err'); }
+        finally { debugAction = false; lastDebugMarkup = ''; }
+        pollDebug();
+        return;
+      }
+      const tr = e.target.closest('tr.has-data');
+      if (tr) { const k = tr.dataset.k; open.has(k) ? open.delete(k) : open.add(k); paintResults(); }
+    });
+    pollDebug();
+    timer = setInterval(pollDebug, 600);
+
+    async function paintResults() {
+      const r = ctx.run(run.id);
+      const box = el.querySelector('#db-results');
+      if (!box || !r || disposed || !el.isConnected) return;
+      const results = r.raw.scriptResults || [];
+      if (!results.length) { box.innerHTML = ''; return; }
+      let map = new Map();
+      try { if (r.suiteId) map = new Map(((await suiteDetail(ctx, r.suiteId)).scripts || []).map((s) => [s.jestId, s])); } catch { /* ignore */ }
+      if (disposed || !box.isConnected) return;
+      const rows = results.map((x, i) => {
+        const s = map.get(x.id);
+        const db = s ? dbText(s) : '';
+        const steps = x.steps || [];
+        const nRows = steps.reduce((a, st) => a + (st.rowCount ?? (st.rows ? st.rows.length : 0)), 0);
+        const k = String(i);
+        const main = `<tr class="res-row ${steps.length ? 'has-data clickable' : ''}" data-k="${k}">
+          <td><div class="scr-id">${esc(x.id)}</div>${x.summary ? `<div class="scr-lb">${esc(x.summary)}</div>` : ''}${s && (s.owner || []).length ? `<div class="scr-lb">Owner: ${esc(ownerText(s))}</div>` : ''}</td>
+          <td>${db ? `<span class="tag ${dbTagClass(db)}">${esc(db)}</span>` : '—'}</td>
+          <td><span class="pill ${x.status === 'PASS' ? 'pass' : 'fail'}">${esc(x.status)}</span></td>
+          <td class="num">${ctx.fmtMs(x.durationMs)}</td>
+          <td>${steps.length ? `<button class="btn ghost btn-sm" aria-expanded="${open.has(k)}" aria-label="Dữ liệu script ${esc(x.id)}">${open.has(k) ? '▼' : '▶'} Data${nRows ? ' · ' + nRows + ' dòng' : ''}</button>` : ''}</td>
+        </tr>`;
+        if (!steps.length || !open.has(k)) return main;
+        const det = steps.map((st) => {
+          let b;
+          if (st.error) b = `<div class="step-err">⚠ ${esc(st.error)}</div>`;
+          else if (st.rows && st.rows.length) {
+            const cols = Object.keys(st.rows[0]);
+            b = `<div class="step-scroll"><table class="sr-mini-tbl"><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+              <tbody>${st.rows.map((row) => `<tr>${cols.map((c) => `<td title="${esc(String(row[c] ?? ''))}">${esc(String(row[c] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+              <div class="sr-note">${st.rows.length >= 200 ? '⚠ Giới hạn 200 dòng' : st.rows.length + ' dòng'}</div>`;
+          } else b = '<div class="sr-note">Kết quả lưu theo số dòng: ' + esc(String(st.rowCount ?? 0)) + '</div>';
+          return `<div class="step-block"><div class="step-block-hd">${st.db ? `<span class="tag">${esc(st.db)}</span>` : ''}${esc(st.label || '')}</div>${b}</div>`;
+        }).join('');
+        return main + `<tr class="sr-sub"><td colspan="5">${det}</td></tr>`;
+      }).join('');
+      const pass = results.filter((x) => x.status === 'PASS').length;
+      box.innerHTML = `<div class="panel">
+        <div class="panel-hd"><div class="panel-title">Kết quả theo script<small>${pass} pass · ${results.length - pass} fail</small></div></div>
+        <div class="db-table-scroll" tabindex="0" role="region" aria-label="Kết quả script có thể cuộn"><table class="sr-tbl">
+          <thead><tr><th>Script</th><th>DB</th><th>Kết quả</th><th>Thời gian</th><th>Data</th></tr></thead>
+          <tbody>${rows}</tbody></table></div></div>`;
+    }
+    paintResults();
+    return {
+      update: () => { paintResults(); pollDebug(); },
+      dispose: () => { disposed = true; if (timer) clearInterval(timer); },
+    };
+  }
+
+  /* ── Log: bỏ dòng nhiễu của Jest, tô màu ───────────────────────────── */
+  function skipLine(raw) {
+    return /^\s*○\s+skipped\s/.test(raw) || /^\s*console\.(log|warn|error|info|debug)\s*$/.test(raw.trim())
+      || /^\s{4,}at\s+\S/.test(raw) || /^\s*Tests:\s.*\bskipped\b/.test(raw) || /^\s*Snapshots:\s+0 total/.test(raw);
+  }
+  function classifyLine(line) {
+    const t = line.trim();
+    if (!t) return '';
+    if (/[✓✔]\s+\[/.test(t)) return 'line-pass';
+    if (/[✕✗✖×]\s+\[/.test(t)) return 'line-fail';
+    if (/^PASS\s/.test(t)) return 'line-pass';
+    if (/^FAIL\s/.test(t)) return 'line-fail';
+    if (/^\[DB (Runner|Debug)\]\s*(✅|✓)/.test(t)) return 'line-pass';
+    if (/^\[DB (Runner|Debug)\]\s*(✕|✗|✖|❌)/.test(t)) return 'line-fail';
+    if (/^\[DB (Runner|Debug)\]/.test(t)) return 'line-info';
+    if (/^(✅|✓)\s/.test(t)) return 'line-pass';
+    if (/^(❌|✕|✗)\s/.test(t)) return 'line-fail';
+    if (/^⚠️/.test(t)) return 'line-warn';
+    if (/^↳/.test(t)) return 'line-info';
+    if (/^\[ERR\]|error|ERROR/.test(t) || /●/.test(t)) return 'line-err';
+    if (/warn|WARN/.test(t)) return 'line-warn';
+    if (/^─{10}/.test(t)) return 'line-sep';
+    return '';
+  }
+
+  SynoraRunner.init({
+    noun: { suite: 'Suite', suites: 'Suites', unit: 'script', units: 'script' },
+    subtitle: 'Chọn 1 suite (suites/*.yml) để chọn script và chạy',
+    historyHint: 'lưu tại .synora/db/reports/history.json',
+    queueWorkbench: true,
+    loadSuites: async (ctx) => (await ctx.api('GET', '/api/suites')).map(toSuite),
+    // env: [...] / owner: ... / active: false ghi vào file suites/*.yml
+    suiteMeta: {
+      editEnv: true,
+      editOwner: true,
+      save: async (s, p, ctx) => { detailCache.delete(s.id); return toSuite(await ctx.api('PATCH', '/api/suite-meta', { id: s.id, ...p })); },
+    },
+    norm,
+    runScreen,
+    suiteFacts,
+    renderDetail,
+    skipLine,
+    classifyLine,
+    countLine: (c, line) => {
+      const t = line.trim();
+      if (/^✅\s/.test(t)) { c.req++; c.pass++; }
+      else if (/^❌\s/.test(t)) { c.req++; c.fail++; }
+    },
+    progressTotal: (r) => r.raw.selectedCount || r.raw.totalCount || 0,
+    rerunBody: (r) => r.suiteId ? { suiteId: r.suiteId, scriptIds: r.raw.scriptIds || [], debug: !!r.raw.debug } : null,
+  });
+})();
+</script>
+<script src="/synora-ui/synora-studio.js"></script>
+<script src="/synora-ui/synora-legacy-log.js"></script>
+<script src="/synora-ui/synora-legacy-a11y.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+{
+  "name": "@synora/web",
+  "version": "2.0.0",
+  "description": "YAML-first Playwright web automation, recorder and local Studio",
+  "main": "src/index.js",
+  "bin": {
+    "synora-web": "bin/synora-web.js"
+  },
+  "files": [
+    "bin/synora-web.js",
+    "src",
+    "vendor/playwright-core",
+    "docs",
+    "examples",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "studio",
+    "mcp"
+  ],
+  "scripts": {
+    "studio": "node studio/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "keywords": [
+    "synora",
+    "test-automation",
+    "testing",
+    "qa"
+  ],
+  "author": "huyngo92",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@synora/core": "2.0.0",
+    "@synora/studio": "2.0.0",
+    "allure": "3.34.1",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json",
+    "./mcp/tools": "./mcp/tools.js",
+    "./mcp": "./mcp/tools.js",
+    "./mcp/trial": "./mcp/trial.js",
+    "./mcp/full": "./mcp/full.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyngo92/synora.git",
+    "directory": "packages/web"
+  }
+}

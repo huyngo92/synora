@@ -1,0 +1,26 @@
+/* API-specific Legacy adaptations. Shared tokens, nav, and terminal are inherited. */
+.api-legacy #sr-cfg .chips { display:flex; flex-wrap:wrap; gap:6px; }
+.api-legacy #sr-cfg .chip { font:600 12px/1.4 var(--font-sans); white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+.api-legacy #sr-cfg .cfg-row { min-width:0; margin-bottom:12px; }
+.api-legacy #sr-cfg .api-run-flags { display:flex; flex-wrap:wrap; gap:10px 22px; margin-bottom:2px; }
+.api-legacy #a-par-wrap:has(input:disabled) { opacity:.65; cursor:not-allowed; }
+.api-legacy .api-insecure-note { margin:4px 0; color:var(--warn-ink); font-size:12px; overflow-wrap:anywhere; }
+.api-legacy .req-nm { font-weight:650; font-size:13px; color:var(--ink); overflow-wrap:anywhere; }
+.api-legacy .req-url { font:11px/1.5 var(--font-mono); color:var(--dim); overflow-wrap:anywhere; margin-top:2px; }
+.api-legacy .req-url b { color:var(--brand-ink); font-weight:700; margin-right:6px; }
+.api-legacy .res-err { font:11px/1.55 var(--font-mono); color:var(--err-ink); white-space:pre-wrap; overflow-wrap:anywhere; margin-top:3px; }
+.api-legacy .res-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.api-legacy .res-tools .seg .n { font:700 10px var(--font-mono); opacity:.85; margin-left:2px; }
+.api-legacy .api-result-scroll { max-width:100%; overflow:auto; }
+.api-legacy #a-results .sr-tbl { min-width:570px; }
+.api-legacy #a-results .sr-tbl td:nth-child(2) { min-width:200px; max-width:680px; }
+.api-legacy #a-results .syn-legacy-help { margin:3px 0 0; }
+.api-legacy #a-results .syn-legacy-help>div { max-width:100%; overflow-wrap:anywhere; }
+.api-legacy #a-results .panel-hd { gap:8px; flex-wrap:wrap; }
+@media(max-width:768px),(pointer:coarse) {
+ .api-legacy #sr-cfg .chips { gap:8px; }
+ .api-legacy #sr-cfg .chip,.api-legacy #a-results .seg button { min-height:44px; min-width:44px; }
+}
+
+/* On-demand queue uses the existing shared Runner queueWorkbench option. */
+.api-legacy.rq-min .rq { display:none; }

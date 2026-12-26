@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synora Mobile Studio</title>
+<link rel="icon" href="/brand/synora-logo.svg" type="image/svg+xml">
+<script src="/brand/synora-theme.js"></script>
+<link rel="stylesheet" href="/synora-ui/synora-runner.css"><link rel="stylesheet" href="/brand/synora-shell.css"><link rel="stylesheet" href="/synora-ui/synora-studio-fonts.css"><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/wireless-adb.css">
+<link rel="stylesheet" href="/suite-workbench.css"><link rel="stylesheet" href="/device-workbench.css"><link rel="stylesheet" href="/execution-workbench.css"><link rel="stylesheet" href="/history-workbench.css"><link rel="stylesheet" href="/synora-ui/synora-studio-foundation.css">
+<link rel="stylesheet" href="/flow-studio.css">
+<link rel="stylesheet" href="/legacy-studio.css">
+<link rel="stylesheet" href="/mobile-legacy-log.css">
+<script defer src="/assets/branding.js"></script></head><body class="syn-page mobile-runner mobile-legacy-studio">
+<div class="syn-accent"></div>
+<header class="syn-header">
+<img class="syn-logo" src="/brand/synora-logo.svg" width="42" height="42" alt="Synora">
+<div class="syn-brand-text"><div class="syn-title">Synora <em>Mobile Studio</em></div><div class="syn-sub">Test automation<span class="sep">/</span>Mobile automation</div></div>
+<div class="syn-header-right"><span class="studio-local-badge">Local workspace</span><button class="syn-theme-btn" data-syn-theme aria-label="Đổi giao diện"></button></div>
+</header>
+<!-- When a shared runner route is disposed, park the live recorder form here.
+     Moving (not cloning) it retains the draft, selection and session until explicitly ended. -->
+<div id="mobile-storage" hidden>
+<div id="mobile-config">
+<div class="cfg-grid cfg-row">
+<div><label class="f-label" for="env">Environment</label><input id="env" list="environments" autocomplete="off" value="uat"><datalist id="environments"></datalist></div>
+<div id="dataset-field" hidden><label class="f-label" for="dataset">Dataset theo môi trường</label><select id="dataset"></select><p id="dataset-note" class="sr-note"></p></div>
+<div id="mobile-account-slot" hidden></div>
+<div><label class="f-label" for="device">Device</label><select id="device"><option value="">Đang tải…</option></select></div>
+</div>
+<div class="cfg-row" id="case-evidence-setting"><label><input type="checkbox" id="case-evidence" checked> Evidence testcase · ảnh PASS/FAIL + video (local)</label><p class="sr-note">Chỉ ghi Card UAT đã review, flow synthetic an toàn hoặc flow có caseEvidenceScreenRefs; bỏ qua login/PIN/OTP và flow chưa review. Report chứa dữ liệu màn hình, chỉ lưu local.</p></div>
+<div class="cfg-row mobile-preflight-head"><span id="mobile-preflight-state" class="tag" role="status" hidden></span><button id="check-setup" class="btn ghost btn-sm">Kiểm tra kết nối</button></div>
+<div id="mobile-readiness" aria-live="polite" hidden><div class="toolbar"><span id="profile-status" class="tag"></span><span id="transport-status" class="tag"></span><span id="driver-status" class="tag"></span><span id="appium-status" class="tag"></span><span id="credential-status" class="tag"></span><span id="totp-status" class="tag"></span></div><ul id="mobile-preflight-problems" class="sr-note mobile-preflight-problems" hidden></ul><p id="setup-hint" class="sr-note"></p></div>
+</div>
+<div id="record-config" class="panel"><div class="panel-hd"><div class="panel-title">Cấu hình thiết bị</div></div><div class="panel-bd" id="record-device-slot"></div></div>
+<section id="mobile-recorder" aria-labelledby="record-title">
+  <div class="page-head flow-page-head"><div><h1 class="page-title" id="record-title">Flow Studio</h1><p class="page-sub">Soạn YAML, chọn element và ghi lệnh Appium.</p></div><span id="record-state" class="tag">Session chưa mở</span></div>
+  <div id="record-config-slot"></div>
+  <div class="mobile-policy flow-policy"><p id="evidence-policy" class="sr-note">Preview chỉ dành cho synthetic đã duyệt. UAT không có ảnh/XML. Không ghi login, PIN, OTP.</p><details class="mobile-help"><summary>Chính sách preview</summary><div class="sr-note">Với UAT, dùng selector catalog hoặc selector đã xác minh. Backend từ chối inspect khi profile không được duyệt hoặc sau thao tác nhập dữ liệu nhạy cảm.</div></details></div>
+  <div class="mobile-record-panels flow-studio-grid" aria-label="Recorder workspace">
+    <section class="panel yaml-panel flow-editor-pane">
+      <div class="panel-hd"><h2 class="panel-title">Flow editor</h2><span id="draft-state" class="tag">Chưa duyệt</span></div>
+      <div class="flow-editor-tabs" aria-label="Editor mode"><button id="draft-tab" class="btn ghost" type="button" aria-pressed="true">Draft YAML</button><button id="source-tab" class="btn ghost" type="button" aria-pressed="false">Source flows</button></div>
+      <div id="draft-panel" class="panel-bd">
+        <div class="cfg-grid cfg-row"><div><label class="f-label" for="id">Flow ID</label><input id="id" value="CRM-MOB-REC-001"></div><div><label class="f-label" for="name">Name</label><input id="name" value="Recorded flow"></div></div>
+        <div class="cfg-row"><label class="f-label" for="file">File in flows/record</label><input id="file" value="new-flow.yml" spellcheck="false"></div>
+        <div class="flow-editor-meta"><label class="f-label editor-label" for="yaml">Recorded YAML</label><span id="yaml-info" class="flow-label">0 lines</span></div>
+        <textarea id="yaml" rows="12" spellcheck="false" aria-label="Recorded YAML" placeholder="Ghi lệnh hoặc dán YAML cần lưu…"></textarea>
+        <div class="toolbar"><button id="draft" class="btn ghost" disabled>Preview recording</button><button id="validate-draft" class="btn ghost">Validate &amp; review</button><button id="save" class="btn primary" disabled>Save new YAML</button></div>
+        <p id="recording-status" class="sr-note" role="status" aria-live="polite">Chưa ghi lệnh · có thể sửa draft.</p>
+        <div id="recording-pending" class="flow-pending" hidden><label class="f-label" for="recorded-preview">Recording mới · chỉ đọc</label><textarea id="recorded-preview" readonly rows="7" aria-label="Pending recording YAML"></textarea><p class="sr-note">Draft chưa bị thay đổi. Sao chép phần cần thêm hoặc xác nhận thay draft.</p><label class="check" for="accept-recording-replace"><input type="checkbox" id="accept-recording-replace"><span>Tôi đồng ý thay draft hiện tại</span></label><button type="button" id="apply-recording" class="btn ghost" disabled>Replace draft with recording</button></div>
+        <label class="check" for="reviewed"><input type="checkbox" id="reviewed"><span>I reviewed the YAML, selectors and data references</span></label>
+        <details id="draft-review-details"><summary>Review changes</summary><pre id="diff" aria-live="polite">Chưa có thay đổi được duyệt.</pre></details>
+        <button id="replay" class="btn ghost" disabled>Select saved flow for replay</button><p class="sr-note flow-critical">Chỉ lưu file mới; không ghi đè. End session trước khi chạy.</p><details class="mobile-help"><summary>Quy trình lưu &amp; chạy</summary><div class="sr-note">Validate &amp; review để kiểm YAML. Xác nhận nội dung rồi Save new YAML vào flows/record. Chọn saved flow, kết thúc session và vào Run; không tự replay.</div></details>
+      </div>
+      <div id="source-panel" class="panel-bd" hidden>
+        <div class="cfg-row"><label for="source-flow" class="f-label">Source flow · chỉ đọc</label><input id="source-filter" type="search" aria-label="Tìm flow source" placeholder="Tìm theo tên hoặc đường dẫn"><select id="source-flow"><option value="">Chọn flow…</option></select></div>
+        <div class="toolbar"><button id="source-open" type="button" class="btn ghost" disabled>Open source</button><button id="source-run" type="button" class="btn primary" disabled>Select source for run</button></div>
+        <p id="source-state" class="sr-note" role="status" aria-live="polite">Mở flow có sẵn để xem YAML. Không ghi vào file nguồn.</p>
+        <label for="source-yaml" class="f-label">Source YAML · read only</label><textarea id="source-yaml" readonly rows="12" aria-label="Source YAML"></textarea>
+        <p class="sr-note flow-critical">Source chỉ đọc. End session trước khi chạy.</p><details class="mobile-help"><summary>Cách dùng source</summary><div class="sr-note">Chọn source để cấu hình lượt chạy sau khi đóng Recorder. Không mở session hoặc tự chạy từ editor.</div></details>
+      </div>
+    </section>
+    <section class="panel record-device-pane flow-preview-pane">
+      <div class="panel-hd"><h2 class="panel-title">Device preview</h2><span class="tag" id="flow-preview-state">Idle</span></div>
+      <div class="flow-preview-toolbar toolbar"><button id="start" class="btn primary">Start session</button><button id="inspect" class="btn ghost" disabled>Inspect</button><button id="end" class="btn danger" disabled>End</button></div>
+      <div class="panel-bd">
+        <div class="screen"><div class="device-preview"><div class="flow-phone-frame"><img id="screenshot" alt="Synthetic device screenshot" hidden><div id="screen-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 19h4"/></svg><p>Không có ảnh xem trước.</p><small>Với UAT, dùng selector catalog.</small></div></div></div><details id="source-details"><summary>Cây UI (XML) · synthetic</summary><pre id="tree">Chưa có ảnh hoặc cây UI.</pre></details></div>
+        <p class="sr-note" id="record-hint">Chỉ ghi lệnh Execute &amp; append.</p><details class="mobile-help"><summary>Ghi thao tác</summary><div class="sr-note">Chạm trực tiếp trên điện thoại không tự tạo bước YAML. Với profile không có preview, nhập catalog ref đã xác minh.</div></details>
+      </div>
+    </section>
+    <section class="panel record-action-pane flow-inspector-pane">
+      <div class="panel-hd"><h2 class="panel-title">Element inspector</h2><span class="tag" id="step-count">0 bước</span></div>
+      <div class="panel-bd">
+        <div id="picker-fields" hidden><label class="f-label" for="locator-search">Tìm locator</label><input id="locator-search" type="search" autocomplete="off" placeholder="Tìm theo ID/Accessibility ID"><label class="f-label" for="candidate">Locator được đề xuất</label><select id="candidate" size="4" aria-label="Suggested locator" aria-describedby="picker-help picker-count"><option value="">Chọn locator…</option></select><div class="toolbar"><button id="all-candidates" class="btn ghost" type="button">Liệt kê locator</button><button id="use-candidate" class="btn primary" type="button">Use selected locator</button></div><p id="picker-count" class="sr-note" role="status" aria-live="polite"></p><details class="mobile-help"><summary>Chọn locator</summary><div id="picker-help" class="sr-note">Dùng Tab hoặc phím mũi tên để chọn locator duy nhất, hoặc chọn vị trí trên ảnh. Tọa độ chỉ là fallback.</div></details></div>
+        <div id="selected-element" class="flow-target-card"><div class="flow-label">Target</div><code id="target-ref">Chưa chọn selector</code><p id="target-meta" class="sr-note">Nhập catalog ref đã xác minh.</p></div>
+        <div class="cfg-row"><label class="f-label" for="command">Command</label><select id="command" aria-label="Command"><option>tapOn</option><option>inputText</option><option>assertVisible</option><option>assertNotVisible</option><option>assertText</option><option>swipe</option><option>launchApp</option><option>stopApp</option><option>clearText</option><option>back</option><option>hideKeyboard</option></select></div>
+        <div class="flow-command-grid" aria-label="Quick commands"><button type="button" data-flow-command="tapOn" class="btn ghost">tapOn</button><button type="button" data-flow-command="inputText" class="btn ghost">inputText</button><button type="button" data-flow-command="assertVisible" class="btn ghost">assertVisible</button><button type="button" data-flow-command="assertText" class="btn ghost">assertText</button></div>
+        <div id="argument-field" class="cfg-row"><label class="f-label" id="argument-label" for="argument">Selector</label><input id="argument" placeholder="auth.home / id:resource-id / text:nhãn" autocomplete="off" spellcheck="false" aria-describedby="command-hint"></div><p class="sr-note" id="command-hint">Catalog ref hoặc id:/rn:/legacy:/text:/point:.</p><details class="mobile-help" id="selector-help"><summary>Cú pháp selector</summary><div class="sr-note">Catalog ref hoặc id:, accessibilityId:, rn:, legacy:, text:, point:. Kiểm tra locator và màn hình; tọa độ chỉ là fallback.</div></details>
+        <div id="input-target-field" class="cfg-row" hidden><label class="f-label" for="input-target">Input target (optional selector)</label><input id="input-target" placeholder="auth.username" autocomplete="off" spellcheck="false"></div><div id="expected-field" class="cfg-row" hidden><label class="f-label" for="expected">Expected text (assertText)</label><input id="expected" placeholder="Giá trị mong đợi" autocomplete="off"></div>
+        <div class="flow-label">Command preview</div><pre id="command-preview" aria-label="Command preview">Chưa có selector</pre>
+        <button id="action" class="btn primary" disabled>Execute &amp; append</button><p class="sr-note flow-critical">Input chỉ nhận biến; không nhập Password/PIN/OTP thực.</p><details class="mobile-help"><summary>Thực thi lệnh &amp; bảo mật</summary><div class="sr-note">Chỉ thực thi khi chọn Execute &amp; append. Sau thao tác nhập, Inspect bị khóa bởi chính sách backend; không ghi giá trị nhạy cảm vào YAML.</div></details>
+      </div>
+    </section>
+  </div>
+  <section class="panel flow-feedback" aria-labelledby="flow-feedback-title"><div class="panel-hd"><h2 class="panel-title" id="flow-feedback-title">Execution output</h2></div><div class="flow-console-shell"><div class="flow-log-toolbar"><span id="feedback-count" class="flow-log-meta" role="status">0 dòng log</span><div class="flow-log-actions"><button id="copy-feedback" type="button" class="btn ghost btn-sm" disabled>Copy</button><button id="clear-feedback" type="button" class="btn ghost btn-sm">Clear</button></div></div><div id="flow-log" class="flow-log legacy-log-console" role="log" aria-live="polite" aria-labelledby="flow-feedback-title" tabindex="0"><p class="flow-log-empty">Recorder sẵn sàng · chưa có lệnh nào được thực thi.</p></div></div><details class="mobile-help flow-feedback-note"><summary>Phạm vi log</summary><div class="sr-note">Chỉ hiện trạng thái lệnh và số bước; không ghi dữ liệu, selector hoặc ảnh/XML.</div></details></section>
+</section>
+</div>
+<div id="notice" class="sr-reader" role="status" aria-live="polite"></div>
+<script src="/synora-ui/synora-runner.js"></script><script src="/mobile-legacy-log.js"></script><script src="/picker.js"></script><script src="/wireless-adb.js"></script><script src="/run-progress.js"></script><script src="/suite-cases.js"></script><script src="/device-lab.js"></script><script src="/workspace.js"></script><script src="/studio.js"></script><script src="/mobile-a11y.js"></script>
+</body></html>

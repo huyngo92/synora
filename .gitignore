@@ -1,0 +1,16 @@
+node_modules/
+*.tgz
+.local/
+*.local.*
+.env
+.env.*
+test-results/
+/reports/
+coverage/
+artifacts/
+.DS_Store
+*.log
+
+/packages/master/dist/
+/packages/mobile/dist/
+__pycache__/

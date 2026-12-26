@@ -1,0 +1,83 @@
+name: Publish Synora packages
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact stable version shared by all packages
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: synora-npm-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check shared version
+        run: |
+          node -e 'const fs=require("node:fs");const version=process.env.RELEASE_VERSION;if(!/^\d+\.\d+\.\d+$/.test(version)||require("./package.json").version!==version)process.exit(1);for(const dir of fs.readdirSync("packages"))if(JSON.parse(fs.readFileSync("packages/"+dir+"/package.json")).version!==version)process.exit(1)'
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm install -g @usebruno/cli@3.2.2
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:studios
+      - name: Scan source and pack exact release tarballs
+        env:
+          SYNORA_RELEASE_DENYLIST: ${{ secrets.SYNORA_RELEASE_DENYLIST }}
+        run: |
+          python3 scripts/scan-source.py --staged
+          npm run check:release
+          candidate="$(find artifacts -maxdepth 1 -type d -name 'release-*' | head -n 1)"
+          test -f "$candidate/manifest.json"
+          echo "CANDIDATE=$candidate" >> "$GITHUB_ENV"
+      - name: Install and validate exact tarballs
+        run: node scripts/verify-install.cjs "$CANDIDATE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-npm-tarballs
+          path: ${{ env.CANDIDATE }}
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm install -g npm@11.5.1 --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-npm-tarballs
+          path: ${{ runner.temp }}/synora-release
+      - name: Publish reviewed tarballs with npm trusted publishing
+        env:
+          SYNORA_RELEASE_DENYLIST: ${{ secrets.SYNORA_RELEASE_DENYLIST }}
+          SYNORA_PUBLISH_APPROVED: 'yes'
+        run: node scripts/publish-release.cjs "$RUNNER_TEMP/synora-release" "$RELEASE_VERSION"

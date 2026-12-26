@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synora Runner</title>
+<link rel="icon" type="image/svg+xml" href="/assets/synora-logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/synora-logo-32.png">
+<link rel="apple-touch-icon" href="/assets/synora-logo-192.png">
+<link rel="stylesheet" href="/synora-ui/synora-studio-fonts.css">
+<script src="/assets/synora-theme.js"></script>
+<script defer src="/assets/branding.js"></script>
+<script defer src="/assets/branding.js"></script>
+<link rel="stylesheet" href="/synora-ui/synora-runner.css">
+<link rel="stylesheet" href="/assets/synora-shell.css">
+<style>
+  :root { --inverse-bg: #1C1B1D; --purple: #5E2B97; --purple-soft: #EFE7F7; }
+  :root.dark { --inverse-bg: #0E0E10; --purple: #9B6DD6; --purple-soft: #1E0F38; }
+  @media (prefers-color-scheme: dark) { :root:not(.light) { --inverse-bg: #0E0E10; --purple: #9B6DD6; --purple-soft: #1E0F38; } }
+
+  /* Tools strip (màn Kịch bản) */
+  .tools-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .tool { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); box-shadow: var(--shadow-sm); }
+  .tool.off { opacity: .6; }
+  .tool .tname { font-weight: 700; font-size: 13px; }
+  .tool .tmeta { font: 500 10.5px var(--font-mono); color: var(--dim); }
+  .tool .grow { flex: 1; min-width: 0; }
+  .tdot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
+  .tdot.alive { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .tdot.dead { background: var(--err); }
+  .tdot.builtin { background: var(--brand); }
+
+  /* Run options */
+  .tri { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+  .tri button { border: 0; background: var(--surface); padding: 3px 8px; font: 600 10.5px var(--font-mono); color: var(--muted); cursor: pointer; }
+  .tri button.on { background: var(--brand); color: #fff; }
+  .tri-wrap { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 8px 0; font: 700 11px var(--font-mono); }
+  .notes .note { padding: 6px 10px; border-radius: var(--radius-sm); margin: 0 0 6px; font-size: 12.5px; }
+  .note.warn { background: var(--warn-soft); color: var(--warn); } .note.err { background: var(--err-soft); color: var(--err); }
+
+  /* Flow (swimlane) */
+  .flow-wrap { overflow-x: auto; padding: 4px 0 6px; }
+  .flow-legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--dim); align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .flow-legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--brand); vertical-align: middle; margin-right: 4px; }
+  .flow-legend i.d { border-top: 2px dashed var(--purple); }
+  .flow-legend i.x { border-top: 2px dashed var(--faint); }
+  svg.flow { display: block; }
+  svg.flow .lane-bg { fill: var(--surface-2); }
+  svg.flow .lane-bg.off { fill: var(--bg); }
+  svg.flow .lane-label { font: 700 11px var(--font-mono); fill: var(--ink-2); }
+  svg.flow .lane-state { font: 700 9.5px var(--font-mono); }
+  svg.flow .box { cursor: pointer; }
+  svg.flow .box rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+  svg.flow .box text.t { font: 600 12px var(--font-sans); fill: var(--ink); }
+  svg.flow .box text.s { font: 500 10px var(--font-mono); fill: var(--dim); }
+  svg.flow .box.pass rect { stroke: var(--ok); fill: var(--ok-soft); }
+  svg.flow .box.fail rect { stroke: var(--err); fill: var(--err-soft); }
+  svg.flow .box.running rect { stroke: var(--brand); fill: var(--brand-soft); animation: bpulse 1.2s ease-in-out infinite; }
+  svg.flow .box.skip rect, svg.flow .box.cancelled rect { stroke: var(--warn); stroke-dasharray: 4 3; }
+  svg.flow .box.disabled rect { stroke: var(--faint); stroke-dasharray: 4 3; fill: var(--bg); }
+  svg.flow .box.disabled text { fill: var(--faint); }
+  svg.flow .box.sel rect { stroke-width: 3; }
+  svg.flow .edge { fill: none; stroke: var(--brand); stroke-width: 2; }
+  svg.flow .edge.done { stroke: var(--ok); }
+  svg.flow .edge.pending { stroke: var(--border-strong); }
+  svg.flow .dedge { fill: none; stroke: var(--purple); stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .75; }
+  svg.flow .dlabel { font: 600 9.5px var(--font-mono); fill: var(--purple); }
+  svg.flow .dlabel-bg { fill: var(--surface); opacity: .9; }
+  @keyframes bpulse { 50% { stroke-width: 3.5; } }
+
+  .flow-body { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.2fr); gap: 14px; }
+  .steps { max-height: 62vh; overflow: auto; padding-right: 2px; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 11px; margin-bottom: 8px; cursor: pointer; box-shadow: var(--shadow-sm); border-left: 3px solid var(--border-strong); }
+  .step:hover { box-shadow: var(--shadow); }
+  .step.sel { outline: 2px solid var(--brand); outline-offset: -1px; }
+  .step.pass { border-left-color: var(--ok); } .step.fail { border-left-color: var(--err); } .step.running { border-left-color: var(--brand); }
+  .step.disabled { opacity: .55; border-left-style: dashed; }
+  .step-row { display: flex; align-items: center; gap: 8px; }
+  .step-row .idx { font: 700 11px var(--font-mono); color: var(--dim); width: 20px; }
+  .step-row .nm { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tchip { font: 700 10px var(--font-mono); text-transform: uppercase; padding: 1px 6px; border-radius: 3px; background: var(--bg-2); color: var(--ink-2); }
+  .step-detail { margin: 6px 0 0 28px; font-size: 12px; color: var(--muted); }
+  .kv { display: inline-flex; gap: 4px; font: 500 11px var(--font-mono); background: var(--purple-soft); color: var(--purple); padding: 1px 6px; border-radius: 3px; margin: 2px 4px 0 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv.in { background: var(--info-soft); color: var(--info); }
+  .kv.miss { background: var(--err-soft); color: var(--err); }
+  .st { font: 700 9.5px var(--font-mono); text-transform: uppercase; padding: 1px 6px; border-radius: 4px; }
+  .s-pass { background: var(--ok-soft); color: var(--ok); } .s-fail { background: var(--err-soft); color: var(--err); }
+  .s-running { background: var(--info-soft); color: var(--info); } .s-cancelled { background: var(--warn-soft); color: var(--warn); }
+  .s-skip, .s-pending, .s-queued { background: var(--bg-2); color: var(--muted); }
+  .s-disabled { background: transparent; color: var(--faint); border: 1px dashed var(--border-strong); }
+
+  .side { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+  .side .tab-row { margin: 0; padding: 0 10px; align-items: center; background: var(--surface-2); }
+  .side .tab-row select { margin-left: auto; width: auto; max-width: 200px; padding: 3px 28px 3px 8px; font-size: 12px; }
+  .console { height: 58vh; overflow: auto; background: var(--inverse-bg); color: #E6E6E6; font: 11.5px/1.55 var(--font-mono); padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+  .console .l-err { color: #FF8A8F; } .console .l-ok { color: #7FD48A; } .console .l-warn { color: #FFC27A; } .console .l-run { color: #8FC3F0; } .console .l-head { color: #fff; font-weight: 700; }
+  .datap { height: 58vh; overflow: auto; padding: 10px 12px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 14px; }
+  table.t th { text-align: left; font: 700 10px var(--font-mono); text-transform: uppercase; color: var(--dim); background: var(--surface-2); padding: 6px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+  table.t td { padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; word-break: break-word; }
+  table.t tbody tr { cursor: default; }
+  table.t tr.hl td { background: var(--brand-soft); }
+  .kind { font: 700 9.5px var(--font-mono); text-transform: uppercase; padding: 1px 5px; border-radius: 3px; }
+  .k-init { background: var(--purple-soft); color: var(--purple); } .k-set { background: var(--ok-soft); color: var(--ok); }
+  .k-use { background: var(--info-soft); color: var(--info); } .k-miss { background: var(--err-soft); color: var(--err); }
+
+  /* YAML editor */
+  .yaml-grid { display: grid; grid-template-columns: 1fr 300px; gap: 12px; }
+  textarea.yaml { width: 100%; min-height: 54vh; border: 1px solid var(--border-strong); border-radius: var(--radius); resize: vertical; padding: 12px 14px; font: 12.5px/1.6 var(--font-mono); background: var(--surface); color: var(--ink); outline: none; tab-size: 2; }
+  textarea.yaml:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); }
+  .ref { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow: auto; max-height: 60vh; padding: 10px; font-size: 12px; }
+  .ref pre { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 11px/1.5 var(--font-mono); white-space: pre-wrap; margin: 4px 0 12px; }
+  .ref .item { font: 11px var(--font-mono); padding: 3px 6px; border-radius: 3px; cursor: pointer; }
+  .ref .item:hover { background: var(--brand-soft); color: var(--brand); }
+  .ref select, .ref input { margin-bottom: 6px; padding: 5px 8px; font-size: 12px; }
+  .dirty-dot { color: var(--warn); font: 600 12px var(--font-sans); }
+  .guide h3 { margin: 18px 0 8px; font-size: 15px; }
+  .guide pre { background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 6px; font: 12px var(--font-mono); white-space: pre-wrap; }
+  .guide ul { padding-left: 20px; } .guide li { margin: 4px 0; }
+  @media (max-width: 1100px) { .flow-body, .yaml-grid { grid-template-columns: 1fr; } .ref { display: none; } }
+</style>
+<link rel="stylesheet" href="/assets/master-workbench.css">
+<link rel="stylesheet" href="/synora-ui/synora-legacy.css">
+<link rel="stylesheet" href="/synora-ui/synora-legacy-log.css">
+</head>
+<body class="syn-page master-runner syn-legacy-studio">
+<a class="syn-legacy-skip-link" href="#sr-main">Đi tới nội dung chính</a>
+<div class="syn-accent"></div>
+<header class="syn-header">
+  <img class="syn-logo" src="/assets/synora-logo.svg" alt="Synora" width="42" height="42">
+  <div class="syn-brand-text">
+    <div class="syn-title">Synora <em>Master</em></div>
+    <div class="syn-sub">Cross-tool orchestration</div>
+  </div>
+  <div class="syn-header-right">
+    <button class="syn-theme-btn" data-syn-theme aria-label="Đổi giao diện sáng/tối"></button>
+  </div>
+</header>
+
+<script src="/synora-ui/synora-legacy-log.js"></script>
+<script src="/synora-ui/synora-runner.js"></script>
+<script>
+(function () {
+  const { ICON } = SynoraRunner;
+  const TOOLS = ['api', 'web', 'database', 'mobile', 'shell', 'http', 'wait', 'set'];
+  const TOOL_SHORT = { api: 'API', web: 'WEB', database: 'DB', mobile: 'MOBILE', shell: 'SHELL', http: 'HTTP', wait: 'WAIT', set: 'SET' };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtV = (v) => typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '');
+  const hostUrl = (u) => String(u || '').replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/])/, '$1' + location.hostname);
+  // Nhãn trạng thái step — cùng cách gọi với pill của engine (Pass / Fail / Đang chạy…)
+  const ST_LABEL = { pass: 'Pass', fail: 'Fail', running: 'Đang chạy', skip: 'Bỏ qua', cancelled: 'Đã huỷ', pending: 'Chờ', queued: 'Đang chờ', disabled: 'Tắt', error: 'Lỗi' };
+  const stLabel = (st) => ST_LABEL[st] || st;
+  const dur = (ms) => ms == null ? '' : ms < 1000 ? `${ms}ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60000)}m${Math.round(ms % 60000 / 1000)}s`;
+  const recs = new Map();      // runId → RunRecord đầy đủ (cập nhật từ stream)
+  const subs = new Map();      // runId → Set<fn> (detail đang mở)
+  let tools = [];
+
+  /* ── chuẩn hoá run (dòng lịch sử) ─────────────────────────────────────── */
+  function toBrief(r) {
+    const counts = {};
+    for (const s of r.steps || []) counts[s.status] = (counts[s.status] || 0) + 1;
+    return { id: r.id, scenarioName: r.scenarioName, scenarioFile: r.scenarioFile, state: r.state, startedAt: r.startedAt, endedAt: r.endedAt,
+      trigger: r.trigger, counts, queuedAt: r.queuedAt, options: r.options, allureReportPath: r.allureReportPath, enabledSteps: (r.steps || []).filter((s) => s.status !== 'disabled').length };
+  }
+  function norm(b) {
+    const c = b.counts || {};
+    const pass = c.pass || 0, fail = c.fail || 0, skip = (c.skip || 0) + (c.disabled || 0) + (c.cancelled || 0);
+    // skip / tắt không phải lỗi → không tính vào fail/error (giống report: PASS khi không có step fail)
+    const total = pass + fail;
+    const vars = b.options && b.options.vars ? Object.entries(b.options.vars).map(([k, v]) => `${k}=${fmtV(v)}`).join(', ') : '';
+    const ov = b.options && b.options.toolOverrides ? Object.entries(b.options.toolOverrides).map(([k, v]) => `${TOOL_SHORT[k] || k} ${v ? 'on' : 'off'}`).join(', ') : '';
+    const st = b.state;
+    return {
+      id: b.id,
+      status: st === 'queued' ? 'queued' : st === 'running' ? 'running' : st === 'cancelled' ? 'error' : 'done',
+      cancelled: st === 'cancelled', failed: st === 'fail',
+      queuedAt: b.queuedAt, startedAt: b.startedAt, endedAt: b.endedAt, queuePosition: b.queuePosition,
+      suiteId: b.scenarioFile, suiteName: b.scenarioName, suitePath: b.scenarioFile ? 'scenarios/' + b.scenarioFile : '',
+      env: vars && /(^|, )env=/.test(vars) ? vars.match(/(?:^|, )env=([^,]+)/)[1] : '',
+      scope: [`${b.enabledSteps ?? '?'} step`, b.trigger !== 'ui' ? b.trigger : '', ov].filter(Boolean).join(' · '),
+      meta: [vars ? { k: 'Vars', v: vars } : null, { k: 'Trigger', v: b.trigger }].filter(Boolean),
+      summary: total ? { total, pass, fail, extra: skip ? [{ k: 'Skip / tắt', v: skip }] : null } : null,
+      links: st === 'queued' || st === 'running' ? [] : [ ...(b.allureReportPath === '/api/runs/' + encodeURIComponent(b.id) + '/allure' ? [{ label: 'Allure 3', href: b.allureReportPath, primary: true }] : []), { label: 'HTML report', href: '/api/runs/' + encodeURIComponent(b.id) + '/report', primary: !b.allureReportPath }, {label:'PDF',href:'/api/runs/'+encodeURIComponent(b.id)+'/pdf'} ],
+    };
+  }
+
+  /* ── stream: event JSON của master → engine ──────────────────────────── */
+  function attach(id, h, ctx) {
+    const es = new EventSource('/api/runs/' + encodeURIComponent(id) + '/stream');
+    let prevState = null;
+    const counters = () => ctx.S.counters.get(id);
+    const notify = () => (subs.get(id) || new Set()).forEach((fn) => fn());
+    es.onmessage = (m) => {
+      const ev = JSON.parse(m.data);
+      if (ev.type === 'heartbeat') return;
+      if (ev.type === 'snapshot') { recs.set(id, ev.run); }
+      const r = recs.get(id);
+      if (!r) return;
+      const st = (sid) => r.steps.find((s) => s.id === sid);
+      if (ev.type === 'step-start' || ev.type === 'step-done') {
+        const s = st(ev.stepId);
+        if (s) { const lines = s.lines; Object.assign(s, ev.step); s.lines = lines; }
+        if (ev.type === 'step-done' && counters()) {
+          const c = counters(); c.req++; if (ev.step.status === 'pass') c.pass++; else if (ev.step.status === 'fail') c.fail++;
+        }
+      }
+      if (ev.type === 'step-log') { const s = st(ev.stepId); if (s) s.lines.push(ev.line); h.line(`[${ev.stepId}] ${ev.line}`); }
+      if (ev.type === 'data') r.data.push(ev.event);
+      if (ev.type === 'run-log') { r.log.push(ev.line); h.line(ev.line); }
+      if (ev.type === 'run-done') {
+        const keep = Object.fromEntries(r.steps.map((s) => [s.id, s.lines]));
+        Object.assign(r, ev.run);
+        r.steps.forEach((s) => { s.lines = keep[s.id] && keep[s.id].length ? keep[s.id] : s.lines; });
+        es.close(); notify(); h.done(toBrief(r)); return;
+      }
+      if (r.state !== prevState) { prevState = r.state; h.status(toBrief(r)); }
+      notify();
+    };
+    es.onerror = () => { if (es.readyState === 2) h.error(); };
+    return () => es.close();
+  }
+
+  /* ── tools strip ─────────────────────────────────────────────────────── */
+  async function loadTools(ctx) { try { tools = await ctx.api('GET', '/api/tools'); } catch { /* ignore */ } return tools; }
+  function toolsStrip(el, ctx) {
+    const paint = () => {
+      const servers=tools.filter(t=>t.kind==='server'), ready=servers.filter(t=>t.alive).length;
+      el.innerHTML = `<section class="tool-section" aria-label="Kết nối các tool">
+        <div class="tool-section-head"><div><h2>Tool connections</h2><p>Trạng thái kết nối và công tắc cấu hình chung của các runner.</p></div><span class="tool-availability">${servers.length?ready+'/'+servers.length+' server online':'Đang đọc trạng thái…'}</span></div>
+        <div class="tools-strip">${tools.map((t) => {
+        const dot = t.kind === 'builtin' ? 'builtin' : t.alive ? 'alive' : 'dead';
+        const meta = t.kind === 'builtin' ? 'nội bộ' : `:${t.port} · ${t.alive ? 'online' : 'offline'}${t.kind === 'server' ? ' · autoStart ' + (t.autoStart ? 'bật' : 'tắt') : ''}`;
+        const srv = t.kind === 'server' ? (t.alive ? (t.managed ? `<button class="icon-btn" data-stop="${t.id}" title="Dừng server" aria-label="Dừng ${esc(t.label)}">${ICON.stop}</button>` : '')
+          : `<button class="icon-btn" data-start="${t.id}" title="Khởi động server" aria-label="Khởi động ${esc(t.label)}">${ICON.play}</button>`) : '';
+        return `<div class="tool ${t.enabled ? '' : 'off'}" title="${esc(t.label)}"><span class="tdot ${dot}"></span>
+          <div class="grow"><div class="tname">${esc(TOOL_SHORT[t.id] || t.id)}</div><div class="tmeta">${esc(meta)}</div></div>${srv}
+          <label class="switch" title="Bật/tắt ${esc(t.id)} (cấu hình chung)"><input type="checkbox" aria-label="Bật hoặc tắt ${esc(t.label)}" data-toggle="${t.id}" ${t.enabled ? 'checked' : ''}><span></span></label></div>`;
+      }).join('')}</div></section>`;
+    };
+    paint();
+    loadTools(ctx).then(paint);
+    el.onclick = async (e) => {
+      const st = e.target.closest('[data-start]'), sp = e.target.closest('[data-stop]');
+      try {
+        if (st) { const r = await ctx.api('POST', `/api/tools/${st.dataset.start}/start`); ctx.toast(r.message, r.ok ? '' : 'err'); let i = 0; const t = setInterval(async () => { await loadTools(ctx); paint(); if (++i > 10) clearInterval(t); }, 3000); }
+        if (sp) { const r = await ctx.api('POST', `/api/tools/${sp.dataset.stop}/stop`); ctx.toast(r.message); setTimeout(async () => { await loadTools(ctx); paint(); }, 1500); }
+      } catch (err) { ctx.toast(err.message, 'err'); }
+    };
+    el.onchange = async (e) => {
+      const id = e.target.dataset.toggle; if (!id) return;
+      tools = await ctx.api('PATCH', `/api/tools/${id}`, { enabled: e.target.checked });
+      paint(); ctx.toast(`${TOOL_SHORT[id] || id}: ${e.target.checked ? 'BẬT' : 'TẮT'} (cấu hình chung)`);
+    };
+  }
+
+  /* ── flow / steps / log / data (dùng chung màn Run và Chi tiết) ─────── */
+  function renderFlow(el, p, run, sel, showData) {
+    if (!p || !p.steps.length) { el.innerHTML = '<div class="sr-note" style="padding:16px">Chưa có step</div>'; return; }
+    const stepState = (id) => run ? run.steps.find((s) => s.id === id) : null;
+    const lanes = [...new Set(p.steps.map((s) => s.tool))];
+    const LW = 118, CW = 178, BW = 150, BH = 46, LH = 70, TOP = 6, TRACK = 15;
+    const idx = Object.fromEntries(p.steps.map((s, i) => [s.id, i]));
+    const edges = showData ? (p.dataEdges || []).filter((e) => idx[e.from] !== undefined && idx[e.to] !== undefined)
+      .map((e) => ({ ...e, a: idx[e.from], b: idx[e.to] })).sort((x, y) => (x.b - x.a) - (y.b - y.a) || x.a - y.a) : [];
+    const tracks = [];
+    edges.forEach((e) => {
+      let t = tracks.findIndex((tr) => tr.every((o) => e.b < o.a || e.a > o.b));
+      if (t < 0) { tracks.push([]); t = tracks.length - 1; }
+      tracks[t].push(e); e.track = t;
+    });
+    const lanesH = TOP + lanes.length * LH;
+    const W = LW + p.steps.length * CW + 20, H = lanesH + (edges.length ? 18 + tracks.length * TRACK + 8 : 8);
+    const pos = {};
+    p.steps.forEach((s, i) => { pos[s.id] = { x: LW + i * CW + 12, y: TOP + lanes.indexOf(s.tool) * LH + (LH - BH) / 2 }; });
+    const toolRes = Object.fromEntries((p.tools || []).map((t) => [t.id, t]));
+    let svg = '';
+    lanes.forEach((t, i) => {
+      const on = toolRes[t]?.enabled !== false, y = TOP + i * LH;
+      svg += `<rect class="lane-bg ${on ? '' : 'off'}" x="0" y="${y + 2}" width="${W}" height="${LH - 4}" rx="6"/>`;
+      svg += `<text class="lane-label" x="12" y="${y + LH / 2 - 2}">${TOOL_SHORT[t] ?? t}</text>`;
+      svg += `<text class="lane-state" x="12" y="${y + LH / 2 + 13}" fill="${on ? 'var(--ok)' : 'var(--faint)'}">${on ? '● ON' : '○ OFF'} · ${esc(toolRes[t]?.source ?? '')}</text>`;
+    });
+    if (edges.length) svg += `<text class="lane-label" x="12" y="${lanesH + 14}" style="fill:var(--purple)">DATA</text>`;
+    const enabled = p.steps.filter((s) => s.enabled);
+    for (let i = 0; i < enabled.length - 1; i++) {
+      const a = pos[enabled[i].id], b = pos[enabled[i + 1].id];
+      const sa = stepState(enabled[i].id)?.status, sb = stepState(enabled[i + 1].id)?.status;
+      const cls = !run ? '' : (sa === 'pass' && sb && sb !== 'pending') ? 'done' : sa === 'pass' || sa === 'running' ? '' : 'pending';
+      const x1 = a.x + BW, y1 = a.y + BH / 2, x2 = b.x, y2 = b.y + BH / 2, mx = (x1 + x2) / 2;
+      svg += `<path class="edge ${cls}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}" marker-end="url(#arr${cls ? '-' + cls : ''})"/>`;
+    }
+    const inC = {}, outC = {};
+    edges.forEach((e) => {
+      const a = pos[e.from], b = pos[e.to];
+      const oi = outC[e.from] = (outC[e.from] ?? 0) + 1, ii = inC[e.to] = (inC[e.to] ?? 0) + 1;
+      const x1 = a.x + 20 + (oi - 1) * 7, x2 = b.x + BW - 20 - (ii - 1) * 7, ty = lanesH + 18 + e.track * TRACK;
+      const hl = sel && (sel === e.from || sel === e.to);
+      svg += `<path class="dedge" style="${hl ? 'opacity:1;stroke-width:2.2' : ''}" d="M${x1},${a.y + BH} V${ty} H${x2} V${b.y + BH + 4}" marker-end="url(#arr-d)"><title>${esc(e.key)}: ${esc(e.from)} → ${esc(e.to)}</title></path>`;
+      const label = e.key.split('.').pop(), lw = label.length * 6 + 8, lx = Math.max(x1 + lw / 2 + 4, x2 - lw / 2 - 10);
+      svg += `<rect class="dlabel-bg" x="${lx - lw / 2}" y="${ty - 6}" width="${lw}" height="12" rx="2"/><text class="dlabel" x="${lx}" y="${ty + 3.5}" text-anchor="middle">${esc(label)}</text>`;
+    });
+    p.steps.forEach((s, i) => {
+      const { x, y } = pos[s.id], r = stepState(s.id);
+      const status = !s.enabled ? 'disabled' : r ? r.status : 'idle';
+      const name = s.name.length > 20 ? s.name.slice(0, 19) + '…' : s.name;
+      const sub = r && r.status !== 'pending' && r.status !== 'disabled' ? `${stLabel(r.status)}${r.durationMs != null ? ' · ' + dur(r.durationMs) : ''}${r.attempt > 1 ? ' · #' + r.attempt : ''}` : (s.enabled ? `${i + 1}. ${s.id}` : 'tắt');
+      svg += `<g class="box ${status} ${sel === s.id ? 'sel' : ''}" data-step="${esc(s.id)}" role="button" tabindex="0" aria-pressed="${sel===s.id}" aria-label="${esc(s.name)} · ${esc(stLabel(status))}"><title>${esc(s.name)}${s.disabledReason ? '\n' + esc(s.disabledReason) : ''}</title>
+        <rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="6"/>
+        <text class="t" x="${x + 10}" y="${y + 19}">${esc(name)}</text><text class="s" x="${x + 10}" y="${y + 35}">${esc(sub.length > 24 ? sub.slice(0, 23) + '…' : sub)}</text></g>`;
+    });
+    const mk = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`;
+    el.innerHTML = `<div class="flow-legend"><span><i></i>đường đi (step được bật)</span><span><i class="d"></i>data truyền giữa step</span><span><i class="x"></i>step / tool bị tắt</span></div>
+      <svg class="flow" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Sơ đồ đường đi kịch bản; chọn bước để xem log và data">
+      <defs>${mk('arr', 'var(--brand)')}${mk('arr-done', 'var(--ok)')}${mk('arr-pending', 'var(--border-strong)')}${mk('arr-d', 'var(--purple)')}</defs>${svg}</svg>`;
+  }
+  function renderSteps(el, p, run, sel) {
+    if (!p) { el.innerHTML = ''; return; }
+    el.innerHTML = p.steps.map((s, i) => {
+      const r = run ? run.steps.find((x) => x.id === s.id) : null;
+      const status = !s.enabled ? 'disabled' : r?.status ?? 'pending';
+      const ins = s.inputs.map((x) => {
+        const miss = r && run.data.some((d) => d.stepId === s.id && d.kind === 'miss' && d.key === x.ref);
+        return `<span class="kv ${miss ? 'miss' : 'in'}" title="từ ${esc(x.from)}">← ${esc(x.ref)}${x.from !== 'init' && x.from !== '?' ? ' @' + esc(x.from) : ''}</span>`;
+      }).join('');
+      const outs = s.outputs.map((o) => { const v = r?.outputs?.[o]; return `<span class="kv" title="${esc(fmtV(v))}">→ ${esc(o)}${v !== undefined ? ' = ' + esc(fmtV(v).slice(0, 40)) : ''}</span>`; }).join('');
+      return `<div class="step ${status} ${sel === s.id ? 'sel' : ''}" data-step="${esc(s.id)}">
+        <div class="step-row" role="button" tabindex="0" aria-pressed="${sel===s.id}" aria-label="${esc(s.name)} · ${esc(stLabel(status))}"><span class="idx">${i + 1}</span><span class="tchip">${TOOL_SHORT[s.tool] ?? s.tool}</span><span class="nm" title="${esc(s.name)}">${esc(s.name)}</span>
+          ${r && r.durationMs != null ? `<span class="mono" style="font-size:11px;color:var(--dim)">${dur(r.durationMs)}</span>` : ''}
+          <span class="st s-${status}">${status === 'pending' && !run ? (s.enabled ? 'sẵn sàng' : 'tắt') : stLabel(status)}</span></div>
+        <div class="step-detail">
+          <span class="mono" style="font-size:11px">${esc(s.id)}</span>${s.when ? ` · <span class="mono" style="font-size:11px">when: ${esc(s.when)}</span>` : ''}
+          ${s.disabledReason ? `<div style="color:var(--faint)">${esc(s.disabledReason)}</div>` : ''}
+          ${r?.summary ? `<div>${esc(r.summary)}</div>` : ''}${r?.reason && r.reason !== s.disabledReason ? `<div style="color:${r.status === 'fail' ? 'var(--err)' : 'var(--warn)'}">${esc(r.reason)}</div>` : ''}
+          ${ins || outs ? `<div>${ins}${outs}</div>` : ''}
+          ${r?.reportUrl ? `<div><a href="${esc(hostUrl(r.reportUrl))}" target="_blank" rel="noopener">report của tool ↗</a></div>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+  // Master RunRecord stores existing visible raw strings; no fabricated time, role,
+  // severity or step association. The shared parser only interprets explicit prefixes.
+  function appendLogLine(fragment, line) {
+    const raw = String(line ?? '');
+    const renderer = window.SynoraLegacyLog;
+    if (renderer) fragment.append(renderer.row(renderer.parse(raw)));
+    else { const el = document.createElement('div'); el.textContent = raw; fragment.append(el); }
+  }
+  function appendLogText(fragment, className, text) {
+    const el = document.createElement('div'); el.className = className; el.textContent = text;
+    fragment.append(el);
+  }
+  function planDataTable(p) {
+    if (!p) return '';
+    const rows = p.steps.flatMap((s) => [...s.inputs.map((i) => `<tr><td class="mono">${esc(s.id)}</td><td><span class="kind k-use">đọc</span></td><td class="mono">${esc(i.ref)}</td><td class="mono">${esc(i.from)}</td></tr>`),
+      ...s.outputs.map((o) => `<tr><td class="mono">${esc(s.id)}</td><td><span class="kind k-set">ghi</span></td><td class="mono">vars.${esc(o)}</td><td></td></tr>`)]).join('');
+    return `<table class="t"><thead><tr><th>Step</th><th></th><th>Key</th><th>Nguồn</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="sr-note">Không có data truyền</td></tr>'}</tbody></table>`;
+  }
+
+  /* Khối Luồng: flow + steps + side(log/data). state: { sel, side, autoSel, showData } */
+  function flowBlock(root, getPlan, getRun, state) {
+    root.innerHTML = `<div class="panel flow-panel"><div class="panel-hd"><div class="panel-title">Luồng chạy · Workflow</div>
+        <label class="check"><input type="checkbox" data-f="showdata" ${state.showData ? 'checked' : ''}> hiện luồng data</label></div>
+        <div class="panel-bd"><div class="flow-wrap" data-f="flow" tabindex="0" aria-label="Sơ đồ workflow cuộn ngang"></div>
+          <details class="syn-legacy-help"><summary>Cách đọc Workflow</summary><div><p>Chọn một bước để xem log và biến dữ liệu của chính bước đó. Bỏ chọn hoặc chọn Tất cả step để xem toàn bộ. Đường liền là thứ tự thực thi; nét đứt tím là dependency/data theo plan; nét đứt xám biểu thị step/tool bị tắt.</p></div></details></div></div>
+      <div class="flow-body">
+        <section class="step-workbench" aria-label="Danh sách bước"><header class="steps-head"><h3>Bước thực thi</h3><span class="step-count" data-f="stepcount"></span></header><div class="steps" data-f="steps"></div></section>
+        <div class="side" aria-label="Terminal và data">
+          <div class="tab-row"><button data-side="log" aria-pressed="true">Log</button><button data-side="data" aria-pressed="false">Data <span class="n" data-f="dcount">0</span></button>
+            <select data-f="filter" aria-label="Lọc log theo step"><option value="">Tất cả step</option></select><span data-f="logcount" class="legacy-log-count" aria-label="Số dòng log đang hiển thị">0 dòng</span></div>
+          <div class="console legacy-log-console" data-f="console" role="region" tabindex="0" aria-label="Execution log"></div><div class="datap" data-f="datap" role="region" tabindex="0" aria-label="Dòng dữ liệu" hidden></div>
+        </div>
+      </div>`;
+    const q = (k) => root.querySelector(`[data-f="${k}"]`);
+    function paintSide() {
+      const r = getRun(), p = getPlan();
+      const opts = ['<option value="">Tất cả step</option>', ...(p?.steps ?? []).map((s) => `<option value="${esc(s.id)}">${esc(s.id)}</option>`)].join('');
+      const f = q('filter');
+      if (f.dataset.sig !== opts) { f.innerHTML = opts; f.dataset.sig = opts; }
+      f.value = state.sel ?? '';
+      q('dcount').textContent = r ? r.data.length : 0;
+      root.querySelectorAll('[data-side]').forEach((b) => {const chosen=b.dataset.side===state.side;b.classList.toggle('on',chosen);b.setAttribute('aria-pressed',String(chosen));});
+      const isLog = state.side === 'log';
+      q('console').hidden = !isLog; q('datap').hidden = isLog; q('logcount').hidden = !isLog;
+      if (isLog) {
+        const c = q('console'), atBottom = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+        const top = c.scrollTop, fragment = document.createDocumentFragment();
+        let count = 0;
+        const append = (lines) => { for (const line of lines) { appendLogLine(fragment, line); count++; } };
+        if (!r) appendLogText(fragment, 'ph', 'Chưa chạy. Bấm Run để xem log.');
+        else if (r.state === 'queued') appendLogText(fragment, 'ph', 'Đang chờ slot trong hàng đợi…');
+        else if (state.sel) {
+          const s = r.steps.find((x) => x.id === state.sel);
+          if (s) appendLogText(fragment, 'l-head', `── ${s.id} [${s.tool}] ${s.name} ──`);
+          if (s?.resolvedWith) appendLogText(fragment, 'l-run', 'with: ' + JSON.stringify(s.resolvedWith, null, 1).slice(0, 3000));
+          append(s?.lines ?? []);
+          if (!count) appendLogText(fragment, 'ph', '(chưa có log)');
+        } else {
+          append(r.log);
+          for (const s of r.steps) if (s.lines && s.lines.length) {
+            appendLogText(fragment, 'l-head', `── ${s.id} [${s.tool}] ──`);
+            // Preserve the existing last-400-lines policy for an all-step view.
+            append(s.lines.slice(-400));
+          }
+          if (!count) appendLogText(fragment, 'ph', '(chưa có log)');
+        }
+        c.replaceChildren(fragment); q('logcount').textContent = count + ' dòng';
+        // Follow the tail only if the user was already there; preserve manually scrolled log.
+        c.scrollTop = atBottom ? c.scrollHeight : top;
+      } else {
+        const d = q('datap');
+        if (!r || r.state === 'queued') { d.innerHTML = '<div class="sr-note" style="margin-bottom:6px">Data log xuất hiện khi chạy. Data dự kiến:</div>' + planDataTable(p); return; }
+        const vars = {}; r.data.filter((x) => x.kind === 'init' || x.kind === 'set').forEach((x) => { if (x.key.startsWith('vars.')) vars[x.key.slice(5)] = x; });
+        const ctxRows = Object.entries(vars).map(([k, x]) => `<tr class="${state.sel && x.stepId === state.sel ? 'hl' : ''}"><td class="mono">${esc(k)}</td><td class="mono">${esc(fmtV(x.value))}</td><td class="mono">${esc(x.stepId ?? 'init')}</td></tr>`).join('');
+        const evs = r.data.filter((x) => !state.sel || x.stepId === state.sel).map((x) => `<tr><td class="mono">${new Date(x.ts).toLocaleTimeString('vi-VN')}</td><td class="mono">${esc(x.stepId ?? '—')}</td><td><span class="kind k-${x.kind}">${x.kind}</span></td><td class="mono">${esc(x.key)}</td><td class="mono">${esc(fmtV(x.value)).slice(0, 300)}</td><td>${esc(x.note ?? '')}</td></tr>`).join('');
+        d.innerHTML = `<div class="f-label">Context hiện tại (vars)</div><table class="t"><thead><tr><th>Biến</th><th>Giá trị</th><th>Nguồn</th></tr></thead><tbody>${ctxRows || '<tr><td colspan="3" class="sr-note">trống</td></tr>'}</tbody></table>
+          <div class="f-label">Dòng data ${state.sel ? '· step ' + esc(state.sel) : ''}</div><table class="t"><thead><tr><th>Giờ</th><th>Step</th><th>Loại</th><th>Key</th><th>Giá trị</th><th>Ghi chú</th></tr></thead><tbody>${evs || '<tr><td colspan="6" class="sr-note">trống</td></tr>'}</tbody></table>`;
+      }
+    }
+    function paint() {
+      const r = getRun();
+      if (r && r.state === 'running') {
+        const cur = r.steps.find((s) => s.status === 'running');
+        if (cur && (!state.sel || state.autoSel)) { state.sel = cur.id; state.autoSel = true; }
+      }
+      const plan=getPlan(), active=document.activeElement;
+      const selectedFocus=active?.closest?.('[data-step]'), focusId=selectedFocus?.dataset.step;
+      const inGraph=Boolean(selectedFocus&&q('flow').contains(selectedFocus)), inList=Boolean(selectedFocus&&q('steps').contains(selectedFocus)&&active?.matches('.step-row'));
+      const left=q('flow').scrollLeft, top=q('steps').scrollTop;
+      renderFlow(q('flow'), plan, r, state.sel, state.showData);
+      renderSteps(q('steps'), plan, r, state.sel);
+      const all=plan?.steps?.length??0;
+      const terminal=r?.steps?.filter(s=>['pass','fail','skip','cancelled','disabled'].includes(s.status)).length??0;
+      q('stepcount').textContent=r?`${terminal}/${all}`:`${all} step`;
+      q('flow').scrollLeft=left;q('steps').scrollTop=top;
+      paintSide();
+      if(focusId&&(inGraph||inList)){const group=(inGraph?q('flow'):q('steps')).querySelectorAll('[data-step]');const target=[...group].find(e=>e.dataset.step===focusId);(inGraph?target:target?.querySelector('.step-row'))?.focus({preventScroll:true});}
+    }
+    const select = (id) => { state.sel = state.sel === id ? null : id; state.autoSel = false; paint(); };
+    root.addEventListener('click', (e) => {
+      const sd = e.target.closest('[data-side]'); if (sd) { state.side = sd.dataset.side; paintSide(); return; }
+      if (e.target.closest('a')) return;
+      const st = e.target.closest('[data-step]'); if (st) select(st.dataset.step);
+    });
+    root.addEventListener('keydown',e=>{
+      if(!['Enter',' '].includes(e.key)||!e.target.matches?.('.step-row[role="button"],.flow .box[role="button"]'))return;
+      const st=e.target.closest('[data-step]');if(st){e.preventDefault();select(st.dataset.step);}
+    });
+    q('filter').onchange = (e) => { state.sel = e.target.value || null; state.autoSel = false; paint(); };
+    q('showdata').onchange = (e) => { state.showData = e.target.checked; paint(); };
+    paint();
+    let rq = false;
+    return { paint, schedule: () => { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; paint(); }); } };
+  }
+
+  /* ── Run screen: tuỳ chọn lần chạy + Luồng / YAML ──────────────────── */
+  const SNIPS = {
+    api: `  - id: call_api\n    name: Gọi API\n    tool: api\n    with:\n      collection: demo-collection\n      env: uat\n      folder: health-check     # tuỳ chọn\n      envVars:\n        sampleId: "\${vars.sampleId}"\n    outputs:\n      httpStatus: { from: response, request: "health-check", path: "status" }\n`,
+    mobile: `  - id: mobile_flow\n    name: Mobile smoke\n    tool: mobile\n    with:\n      flow: smoke/sample.yml\n      device: demo-android\n      env: uat`,
+    web: `  - id: web_flow\n    name: Chạy web\n    tool: web\n    with:\n      suite: demo-suite\n      headed: false\n      data:                           # merge vào file data của suite\n        data/sample.json: { sampleId: "\${vars.sampleId}" }\n    outputs:\n      resultId: { regex: "Result: (\\\\d+)" }\n`,
+    database: `  - id: db_fake\n    name: Fake data DB\n    tool: database\n    with:\n      suite: demo/sample-suite\n      scripts: [sample]               # lọc script (contains)\n    outputs:\n      userId: { from: rows, column: USER_ID }\n`,
+    http: `  - id: sim\n    name: Gọi simulator\n    tool: http\n    with:\n      method: POST\n      url: http://localhost:3400/api/sampleId/fake\n      body: { sampleId: "\${vars.sampleId}" }\n      expectStatus: 200\n    outputs:\n      result: { from: body, path: data.status }\n`,
+    wait: `  - id: wait_sync\n    name: Chờ đồng bộ\n    tool: wait\n    with: { seconds: 10 }\n`,
+    set: `  - id: vars\n    name: Gán biến\n    tool: set\n    with:\n      phone: "09\${random:8}"\n      today: "\${now:YYYY-MM-DD}"\n`,
+  };
+  const refItems = {};
+
+  async function runScreen(suite, el, ctx) {
+    const file = suite.id;
+    const d = await ctx.api('GET', '/api/scenarios/' + encodeURIComponent(file));
+    const st = { text: d.text, saved: d.text, plan: d.plan, planError: d.error, overrides: {}, tab: 'flow', fstate: { sel: null, side: 'log', showData: true } };
+    const savedOpts = ctx.lsGet('mr-opts:' + file, {});
+    el.innerHTML = `
+      <div class="cfg-row"><label class="f-label">Bật / tắt tool cho lần chạy này</label><div id="mr-tri"></div></div>
+      <div class="cfg-row"><label class="f-label" for="mr-vars">Vars (ghi đè)</label><input id="mr-vars" class="mono" placeholder="sampleId=123456, env=uat" value="${esc(savedOpts.vars || '')}"></div>
+      <div class="notes" id="mr-notes"></div>`;
+    const below = document.getElementById('sr-run-below');
+    below.innerHTML = `<div class="tab-row" id="mr-tabs"><button data-t="flow" class="on" aria-pressed="true">Luồng dự kiến</button><button data-t="yaml" aria-pressed="false">YAML <span class="dirty-dot" id="mr-dirty" hidden>●</span></button></div>
+      <div id="mr-pane-flow"></div>
+      <div id="mr-pane-yaml" hidden>
+        <div class="yaml-grid">
+          <div><textarea class="yaml" id="mr-yaml" spellcheck="false" aria-label="Editor kịch bản YAML"></textarea>
+            <div class="yaml-actions"><span class="sr-note">Ctrl/⌘ + S để lưu · Tab = 2 dấu cách · Shift+Tab để rời editor</span>
+              <button class="btn danger btn-sm" id="mr-del">${ICON.trash} Xoá kịch bản</button>
+              <button class="btn ghost btn-sm" id="mr-revert">Hoàn tác</button>
+              <button class="btn primary btn-sm" id="mr-save">${ICON.save} Lưu</button></div></div>
+          <div class="ref">
+            <div class="f-label">Chèn item từ tool</div>
+            <label class="sr-note" for="mr-reftool">Tool</label><select id="mr-reftool"><option value="api">api — collection</option><option value="web">web — suite/flow</option><option value="database">database — suite</option></select>
+            <input id="mr-refq" placeholder="Tìm item…" aria-label="Tìm item từ tool">
+            <div id="mr-refitems" style="max-height:200px;overflow:auto;margin-bottom:12px"></div>
+            <div class="f-label">Mẫu step</div>
+            <div id="mr-snips">${Object.entries(SNIPS).map(([k, v]) => `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><b class="mono" style="font-size:11px">${k}</b><button class="btn ghost btn-sm" data-snip="${k}">chèn</button></div><pre>${esc(v)}</pre>`).join('')}</div>
+          </div>
+        </div>
+      </div>`;
+    const ta = document.getElementById('mr-yaml');
+    ta.value = st.text;
+    const fb = flowBlock(document.getElementById('mr-pane-flow'), () => st.plan, () => null, st.fstate);
+
+    function paintTri() {
+      const used = new Set((st.plan?.steps ?? []).map((s) => s.tool));
+      document.getElementById('mr-tri').innerHTML = TOOLS.filter((t) => used.has(t)).map((t) => {
+        const v = st.overrides[t];
+        return `<span class="tri-wrap">${TOOL_SHORT[t]}<span class="tri" data-tri="${t}"><button data-v="" class="${v === undefined ? 'on' : ''}" aria-pressed="${v===undefined}" title="theo cấu hình">auto</button><button data-v="1" class="${v === true ? 'on' : ''}" aria-pressed="${v===true}">on</button><button data-v="0" class="${v === false ? 'on' : ''}" aria-pressed="${v===false}">off</button></span></span>`;
+      }).join('') || '<span class="sr-note">—</span>';
+    }
+    function paintNotes() {
+      const out = [];
+      if (st.planError) out.push(`<div class="note err">YAML lỗi: ${esc(st.planError)}</div>`);
+      (st.plan?.errors ?? []).forEach((e) => out.push(`<div class="note err">✗ ${esc(e)}</div>`));
+      (st.plan?.warnings ?? []).forEach((w) => out.push(`<div class="note warn">⚠ ${esc(w)}</div>`));
+      document.getElementById('mr-notes').innerHTML = out.join('');
+    }
+    let planTimer;
+    async function refreshPlan() {
+      try { st.plan = await ctx.api('POST', '/api/plan', { text: ta.value, toolOverrides: st.overrides }); st.planError = null; }
+      catch (e) { st.planError = e.message; }
+      paintTri(); paintNotes(); fb.paint(); ctx.refreshHint();
+    }
+    const dirty = () => ta.value !== st.saved;
+    const markDirty = () => { document.getElementById('mr-dirty').hidden = !dirty(); };
+    async function save() {
+      try {
+        const r = await ctx.api('PUT', '/api/scenarios/' + encodeURIComponent(file), { text: ta.value });
+        st.saved = ta.value; st.plan = r.plan; st.planError = null; markDirty(); paintTri(); paintNotes(); fb.paint();
+        ctx.toast('Đã lưu ' + file); ctx.loadSuites(); return true;
+      } catch (e) { ctx.toast('Không lưu được: ' + e.message, 'err'); return false; }
+    }
+    document.getElementById('mr-tri').addEventListener('click', (e) => {
+      const b = e.target.closest('button'), g = e.target.closest('[data-tri]'); if (!b || !g) return;
+      if (b.dataset.v === '') delete st.overrides[g.dataset.tri]; else st.overrides[g.dataset.tri] = b.dataset.v === '1';
+      refreshPlan();
+    });
+    document.getElementById('mr-tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      st.tab = b.dataset.t;
+      document.querySelectorAll('#mr-tabs [data-t]').forEach((x) => {x.classList.toggle('on', x === b);x.setAttribute('aria-pressed',String(x===b));});
+      document.getElementById('mr-pane-flow').hidden = st.tab !== 'flow';
+      document.getElementById('mr-pane-yaml').hidden = st.tab !== 'yaml';
+      if (st.tab === 'yaml') loadRef();
+    });
+    ta.addEventListener('input', () => { markDirty(); clearTimeout(planTimer); planTimer = setTimeout(refreshPlan, 500); });
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+    });
+    document.getElementById('mr-save').onclick = save;
+    document.getElementById('mr-revert').onclick = () => { ta.value = st.saved; ta.dispatchEvent(new Event('input')); };
+    document.getElementById('mr-del').onclick = async () => {
+      if (!(await ctx.confirmBox('Xoá kịch bản?', `Xoá file <b>scenarios/${esc(file)}</b>. Lịch sử run vẫn giữ.`))) return;
+      try { await ctx.api('DELETE', '/api/scenarios/' + encodeURIComponent(file)); await ctx.loadSuites(); ctx.toast('Đã xoá ' + file); ctx.go('#/'); }
+      catch (e) { ctx.toast(e.message, 'err'); }
+    };
+    const insert = (t, atEnd) => {
+      if (atEnd) ta.value = ta.value.replace(/\s*$/, '\n') + t; else ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input')); ta.focus();
+    };
+    document.getElementById('mr-snips').addEventListener('click', (e) => { const b = e.target.closest('[data-snip]'); if (b) insert(SNIPS[b.dataset.snip], true); });
+    async function loadRef() {
+      const t = document.getElementById('mr-reftool').value, box = document.getElementById('mr-refitems');
+      if (!refItems[t]) { try { refItems[t] = await ctx.api('GET', `/api/tools/${t}/items`); } catch { box.innerHTML = `<div class="sr-note">${esc(t)} server offline — bật server để xem danh sách</div>`; return; } }
+      const qv = document.getElementById('mr-refq').value.toLowerCase();
+      box.innerHTML = refItems[t].filter((i) => !qv || (i.id + i.name).toLowerCase().includes(qv)).slice(0, 200).map((i) => `<button type="button" class="item" data-ins="${esc(i.id)}" title="${esc(i.name)} · ${esc(i.meta ?? '')}">${esc(i.id)}</button>`).join('') || '<div class="sr-note">không có</div>';
+    }
+    document.getElementById('mr-reftool').onchange = loadRef;
+    document.getElementById('mr-refq').oninput = loadRef;
+    document.getElementById('mr-refitems').addEventListener('click', (e) => { const it = e.target.closest('[data-ins]'); if (it) insert(it.dataset.ins, false); });
+    paintTri(); paintNotes();
+    if (st.planError) refreshPlan();
+
+    const readVars = () => {
+      const vars = {};
+      document.getElementById('mr-vars').value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean).forEach((p) => { const i = p.indexOf('='); if (i > 0) vars[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
+      return vars;
+    };
+    const beforeUnload = (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', beforeUnload);
+    return {
+      getBody: async () => {
+        if (dirty() && !(await save())) return null;
+        ctx.lsSet('mr-opts:' + file, { vars: document.getElementById('mr-vars').value });
+        const vars = readVars();
+        return { file, toolOverrides: { ...st.overrides }, vars: Object.keys(vars).length ? vars : undefined };
+      },
+      meta: (b) => ({ scope: `${(st.plan?.steps || []).filter((s) => s.enabled).length} step`, env: b.vars && b.vars.env ? b.vars.env : '' }),
+      hint: () => {
+        if (st.planError) return { block: 'YAML lỗi — sửa ở tab YAML trước khi chạy' };
+        if (st.plan?.errors?.length) return { block: `Kịch bản có ${st.plan.errors.length} lỗi — xem ghi chú phía trên` };
+        const en = (st.plan?.steps || []).filter((s) => s.enabled).length;
+        return { html: `<b>${en}/${st.plan?.steps?.length ?? 0}</b> step được bật${dirty() ? ' · <b style="color:var(--warn)">YAML chưa lưu — sẽ lưu khi Run</b>' : ''}` };
+      },
+      dispose: () => window.removeEventListener('beforeunload', beforeUnload),
+    };
+  }
+
+  /* ── Detail: luồng chạy thật ─────────────────────────────────────────── */
+  function renderDetail(run, el, ctx) {
+    const state = { sel: null, side: 'log', showData: true, autoSel: true };
+    let fb = null;
+    const getRun = () => recs.get(run.id) || null;
+    const mount = () => { fb = flowBlock(el, () => getRun()?.plan, getRun, state); };
+    const sub = () => fb && fb.schedule();
+    if (!subs.has(run.id)) subs.set(run.id, new Set());
+    subs.get(run.id).add(sub);
+    if (recs.has(run.id) && (recs.get(run.id).plan)) mount();
+    else {
+      el.innerHTML = '<div class="sr-note">Đang tải…</div>';
+      ctx.api('GET', '/api/runs/' + encodeURIComponent(run.id)).then((r) => { if (!recs.has(run.id) || !recs.get(run.id).plan) recs.set(run.id, r); mount(); })
+        .catch((e) => { el.innerHTML = `<div class="hint-warn">Không tải được run: ${esc(e.message)}</div>`; });
+    }
+    return { update: sub, dispose: () => subs.get(run.id)?.delete(sub) };
+  }
+
+  /* ── Trang: Lịch chạy ────────────────────────────────────────────────── */
+  function schedPage(el, ctx) {
+    el.innerHTML = `<div class="page-head"><div><div class="page-title">Lịch chạy</div><div class="page-sub">cron 5 trường (phút giờ ngày tháng thứ) · giờ máy chủ · run theo lịch cũng vào hàng đợi</div></div></div>
+      <div class="panel"><div class="panel-hd"><div class="panel-title">Lịch mới</div></div><div class="panel-bd schedule-form">
+        <div><label class="f-label" for="sc-scen">Kịch bản</label><select id="sc-scen"></select></div>
+        <div><label class="f-label" for="sc-expr">Cron (5 trường)</label><input id="sc-expr" class="mono" placeholder="0 8 * * 1-5"></div>
+        <div><label class="f-label" for="sc-label">Nhãn (tuỳ chọn)</label><input id="sc-label" placeholder="Ví dụ: chạy buổi sáng"></div>
+        <button class="btn primary" id="sc-add">${ICON.plus} Thêm lịch</button></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Kịch bản</th><th>Cron</th><th>Nhãn</th><th>Lần chạy cuối</th><th>Bật</th><th></th></tr></thead><tbody id="sc-body"></tbody></table></div>`;
+    document.getElementById('sc-scen').innerHTML = ctx.S.suites.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('');
+    async function load() {
+      const list = await ctx.api('GET', '/api/schedules');
+      document.getElementById('sc-body').innerHTML = list.map((j) => `<tr><td>${esc(j.scenario)}</td><td class="mono">${esc(j.expression)}</td><td>${esc(j.label ?? '')}</td>
+        <td>${j.lastRunAt ? `${ctx.fmtTime(j.lastRunAt)} <span class="st s-${esc(j.lastRunState)}">${esc(stLabel(j.lastRunState))}</span>${j.lastRunId ? ` <a href="#/run/${encodeURIComponent(j.lastRunId)}">xem</a>` : ''}` : '<span class="sr-note">—</span>'}</td>
+        <td><label class="switch"><input type="checkbox" aria-label="Bật hoặc tắt lịch ${esc(j.scenario)}" data-sch="${j.id}" ${j.enabled ? 'checked' : ''}><span></span></label></td>
+        <td><button class="icon-btn del" data-del="${j.id}" title="Xoá lịch">${ICON.trash}</button></td></tr>`).join('') || '<tr><td colspan="6" class="sr-note" style="text-align:center;padding:18px">Chưa có lịch</td></tr>';
+    }
+    document.getElementById('sc-add').onclick = async () => {
+      try { await ctx.api('POST', '/api/schedules', { scenario: document.getElementById('sc-scen').value, expression: document.getElementById('sc-expr').value, label: document.getElementById('sc-label').value }); ctx.toast('Đã thêm lịch'); load(); }
+      catch (e) { ctx.toast(e.message, 'err'); }
+    };
+    el.addEventListener('change', async (e) => { const id = e.target.dataset.sch; if (id) { await ctx.api('PATCH', `/api/schedules/${id}`, { enabled: e.target.checked }); load(); } });
+    el.addEventListener('click', async (e) => { const b = e.target.closest('[data-del]'); if (b && await ctx.confirmBox('Xoá lịch này?', 'Lịch chạy sẽ bị xoá.')) { await ctx.api('DELETE', `/api/schedules/${b.dataset.del}`); load(); } });
+    load();
+  }
+
+  /* ── Trang: Hướng dẫn ────────────────────────────────────────────────── */
+  function guidePage(el) {
+    el.innerHTML = `<div class="page-head"><div><div class="page-title">Hướng dẫn</div><div class="page-sub">Cấu trúc kịch bản YAML · biểu thức · output · bật/tắt tool</div></div></div>
+<div class="panel"><div class="panel-bd guide">
+<h3 style="margin-top:0">Cấu trúc kịch bản</h3>
+<pre>name: Synthetic E2E
+tools: { web: false }          # tắt tool riêng cho kịch bản (tuỳ chọn)
+vars:  { env: uat, sampleId: "\${random:8}" }
+stopOnFailure: true            # mặc định true
+steps:
+  - id: create_sampleId             # bắt buộc, duy nhất
+    tool: api                  # api | web | database | mobile | http | wait | set
+    enabled: true              # tắt riêng 1 step
+    when: "\${vars.env} == 'uat'"
+    retry: { count: 2, delaySec: 5 }
+    timeout: 300               # giây
+    continueOnError: false
+    with: { ... }              # tham số tool, hỗ trợ \${...}
+    outputs:                   # → steps.create_sampleId.&lt;tên&gt; và vars.&lt;tên&gt;
+      httpStatus: { from: response, request: "health-check", path: "status" }</pre>
+<h3>Biểu thức</h3>
+<table class="t"><tbody>
+<tr><td class="mono">\${vars.x}</td><td>biến trong context (từ vars hoặc output step trước)</td></tr>
+<tr><td class="mono">\${steps.id.x}</td><td>output của step cụ thể</td></tr>
+<tr><td class="mono">\${vars.x | 123}</td><td>giá trị mặc định nếu thiếu</td></tr>
+<tr><td class="mono">\${env.NAME} \${run.id}</td><td>biến môi trường, id lần chạy</td></tr>
+<tr><td class="mono">\${now:YYYYMMDD} \${random:6} \${uuid}</td><td>thời gian, số ngẫu nhiên, uuid</td></tr>
+</tbody></table>
+<h3>Lấy output</h3>
+<table class="t"><thead><tr><th>from</th><th>Tool</th><th>Tham số</th></tr></thead><tbody>
+<tr><td class="mono">log</td><td>tất cả</td><td class="mono">regex, group, last</td></tr>
+<tr><td class="mono">response</td><td>api</td><td class="mono">request (tên/đường dẫn .bru), path: status (chỉ metadata đã chuẩn hóa)</td></tr>
+<tr><td class="mono">rows</td><td>database</td><td class="mono">script, stmt, row, column</td></tr>
+<tr><td class="mono">body · status · header</td><td>http</td><td class="mono">path · — · name</td></tr>
+</tbody></table>
+<p class="sr-note">Thêm <span class="mono">required: false</span> hoặc <span class="mono">default: ...</span> để không fail khi không lấy được.</p>
+<h3>Bật / tắt tool</h3>
+<p>3 cấp, cấp sau ghi đè cấp trước: <b>chung</b> (công tắc ở màn Kịch bản, lưu <span class="mono">config/tools.json</span>) → <b>kịch bản</b> (<span class="mono">tools:</span> trong YAML) → <b>lần chạy</b> (auto/on/off ở màn Run). Step của tool tắt được đánh dấu <i>tắt</i>, step phía sau cần data từ nó sẽ SKIP (trừ khi có fallback).</p>
+<h3>Truyền data vào tool</h3>
+<ul>
+<li><b>api</b>: <span class="mono">envVars</span> → <span class="mono">bru --env-var key=value</span> (dùng <span class="mono">{{key}}</span> trong .bru)</li>
+<li><b>web</b>: <span class="mono">data: { "&lt;file data của suite&gt;": {...} }</span> merge vào JSON data trước khi chạy</li>
+<li><b>database</b>: chọn suite và script đã khai báo; thiết lập dữ liệu tại DB Studio</li>
+<li><b>mobile</b>: <span class="mono">with.flow</span> + device, hoặc <span class="mono">with.suite</span>; truyền environment và dataset ID đã được phép (không truyền credential hay giá trị dataset qua Master).</li>
+<li><b>http</b>: URL phải thuộc danh sách httpOrigins trong manifest; shell không được hỗ trợ</li>
+</ul>
+<h3>Chạy song song</h3>
+<p>Tối đa 5 kịch bản chạy cùng lúc (biến môi trường <span class="mono">MASTER_MAX_PARALLEL</span>), kịch bản thứ 6 trở đi chờ trong hàng đợi góc phải. Mỗi runner con áp dụng giới hạn độc lập; Mobile Device Lab khóa device/port theo thiết bị thật.</p>
+<h3>Terminal</h3>
+<pre>npx synora-master plan smoke.yml --project .
+npx synora-master run smoke.yml --project . --var sampleId=123 --tool web=off</pre>
+</div></div>`;
+  }
+
+  const toSuite = (s) => ({
+    id: s.file, name: s.name, group: 'scenarios', path: 'scenarios/' + s.file, mtime: s.mtime,
+    tags: [{ t: s.steps + ' step' }, ...(s.error ? [{ t: 'YAML lỗi', cls: 'bad' }] : [])],
+    search: s.description || '', envs: s.env || [], envInferred: !!s.envInferred, active: s.active !== false, owners: s.owner || [],
+  });
+
+  async function newScenario(ctx) {
+    let created = null;
+    const v = await ctx.modal({
+      title: 'Kịch bản mới',
+      html: `<label class="f-label" for="ns-name">Tên file (không dấu)</label><input id="ns-name" placeholder="VD: demo-workflow">`,
+      buttons: [{ label: 'Huỷ', value: null }, { label: ICON.plus + ' Tạo', cls: 'primary', value: 'ok' }],
+      onMount: (box) => setTimeout(() => box.querySelector('input').focus(), 30),
+      beforeClose: async (val, box) => {
+        if (val !== 'ok') return true;
+        const name = box.querySelector('input').value.trim();
+        if (!name) throw new Error('Nhập tên file');
+        const file = name.replace(/[^a-zA-Z0-9_-]/g, '-').toLowerCase() + '.yml';
+        if (ctx.S.suites.some((s) => s.id === file)) throw new Error('Đã có kịch bản ' + file);
+        const text = `name: ${name}\ndescription: ""\n\n# Bật/tắt tool riêng cho kịch bản (bỏ trống = theo cấu hình chung)\ntools: {}\n\nvars:\n  env: uat\n\nsteps:\n  - id: prepare\n    name: Chuẩn bị dữ liệu\n    tool: set\n    with:\n      runTag: "MR\${now:YYYYMMDDHHmmss}"\n`;
+        await ctx.api('PUT', '/api/scenarios/' + encodeURIComponent(file), { text });
+        created = file;
+        return true;
+      },
+    });
+    if (v === 'ok' && created) {
+      await ctx.loadSuites();
+      ctx.toast('Đã tạo ' + created);
+      ctx.go('#/suite/' + encodeURIComponent(created));
+    }
+  }
+
+  // Workbench is presentation-only: reuse shared navigation, queue, history and route state.
+  function mountWorkbench(){
+    const header=document.querySelector('.syn-header'),nav=header?.querySelector('.nav'),main=document.getElementById('sr-main');
+    if(!header||!nav||!main||nav.classList.contains('studio-top-nav'))return;
+    // Keep the shared nav in the header, and leave the main canvas full-width.
+    nav.classList.add('studio-top-nav');nav.setAttribute('aria-label','Điều hướng Master Runner');main.tabIndex=-1;
+    const slot=document.getElementById('sr-slot');if(slot){slot.setAttribute('role','button');slot.tabIndex=0;slot.setAttribute('aria-label','Mở hàng đợi chạy kịch bản');slot.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();slot.click();}});}
+    function enhance(){
+      nav.querySelectorAll('[data-sr-nav]').forEach(a=>{if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+      const top=main.querySelector('#sr-suites-top'),metrics=top?.nextElementSibling;if(metrics?.classList.contains('stats'))metrics.after(top);
+      const runBelow=main.querySelector('#sr-run-below'),layout=main.querySelector('.run-layout');if(runBelow&&layout&&runBelow.parentElement!==layout)layout.append(runBelow);
+      main.querySelectorAll('.chip[data-fenv],.chip[data-fowner],.chip[data-group],.chip[data-fstate]').forEach(c=>{c.setAttribute('role','button');c.tabIndex=0;c.setAttribute('aria-pressed',String(c.classList.contains('on')));});
+      main.querySelectorAll('button.icon-btn[title]:not([aria-label])').forEach(b=>b.setAttribute('aria-label',b.title));
+      main.querySelectorAll('.tbl-wrap .row-actions a[title]:not([data-master-labelled])').forEach(a=>{
+        a.setAttribute('data-master-labelled','true');a.setAttribute('aria-label',a.title);const text=document.createElement('span');text.textContent=a.title;a.append(text);
+      });
+      main.querySelectorAll('.tbl-wrap tbody tr[data-id]').forEach(tr=>tr.tabIndex=0);
+      main.querySelectorAll('.mini-run').forEach(row=>{row.tabIndex=0;row.setAttribute('role','link');});
+      const th=main.querySelector('.tbl-wrap:has(.row-actions) thead th:last-child');if(th&&!th.textContent.trim())th.textContent='Báo cáo / thao tác';
+      main.querySelectorAll('#sr-hist-st:not([aria-label])').forEach(e=>e.setAttribute('aria-label','Lọc lịch sử theo trạng thái'));
+      main.querySelectorAll('#sr-hist-env:not([aria-label])').forEach(e=>e.setAttribute('aria-label','Lọc lịch sử theo môi trường'));
+    }
+    main.addEventListener('keydown',e=>{
+      if(['Enter',' '].includes(e.key)&&e.target.matches?.('.chip[role="button"],.tbl-wrap tbody tr[data-id],.mini-run[role=link]')){e.preventDefault();e.target.click();}
+      else if(e.key===' '&&e.target.matches?.('.suite-card')){e.preventDefault();e.target.click();}
+    });
+    const observer=new MutationObserver(enhance);observer.observe(main,{subtree:true,childList:true});observer.observe(nav,{subtree:true,attributes:true,attributeFilter:['class']});enhance();
+    window.addEventListener('hashchange',()=>{if(matchMedia('(max-width:860px)').matches)requestAnimationFrame(()=>window.scrollTo(0,0));});
+  }
+  SynoraRunner.init({
+    noun: { suite: 'Kịch bản', suites: 'Kịch bản', unit: 'step', units: 'step' },
+    subtitle: 'Điều phối các runner · kiểm tra dependency, data và trạng thái thực thi',
+    historyHint: 'lưu tại master-runner/runs/',
+    endpoints: {
+      start: '/api/runs',
+      stop: (id) => '/api/runs/' + encodeURIComponent(id),
+      status: (id) => '/api/runs/' + encodeURIComponent(id) + '/brief',
+    },
+    loadSuites: async (ctx) => (await ctx.api('GET', '/api/scenarios')).map(toSuite),
+    // env: [...] / owner: ... / active: false ghi vào file scenarios/*.yml (kịch bản tắt: không chạy theo lịch)
+    suiteMeta: {
+      editEnv: true,
+      editOwner: true,
+      save: async (s, p, ctx) => toSuite(await ctx.api('PATCH', '/api/scenarios/' + encodeURIComponent(s.id) + '/meta', p)),
+    },
+    norm,
+    attach,
+    runScreen,
+    suiteFacts: async (s, ctx) => {
+      const d = await ctx.api('GET', '/api/scenarios/' + encodeURIComponent(s.id));
+      const p = d.plan;
+      if (!p) return [{ k: 'Trạng thái', v: 'YAML lỗi' }];
+      return [
+        { k: 'Step', v: p.steps.length },
+        { k: 'Tool dùng', v: new Set(p.steps.map((x) => x.tool)).size },
+        { k: 'Data truyền', v: (p.dataEdges || []).length },
+        { k: 'Cảnh báo', v: (p.warnings || []).length + (p.errors || []).length },
+      ];
+    },
+    renderDetail,
+    detailTerminal: false,
+    countLine: () => {},
+    progressTotal: (r) => r.raw && r.raw.enabledSteps || 0,
+    rerunBody: (r) => r.raw && r.raw.scenarioFile ? { file: r.raw.scenarioFile, toolOverrides: r.raw.options?.toolOverrides || {}, vars: r.raw.options?.vars, only: r.raw.options?.only } : null,
+    suitesTop: (el, ctx) => toolsStrip(el, ctx),
+    suitesActions: (el, ctx) => {
+      const b = document.createElement('button');
+      b.className = 'btn primary'; b.innerHTML = ICON.plus + ' Kịch bản mới';
+      b.onclick = () => newScenario(ctx);
+      el.appendChild(b);
+    },
+    pages: [
+      { id: 'schedules', label: 'Lịch chạy', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>', render: schedPage },
+      { id: 'guide', label: 'Hướng dẫn', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14z"/></svg>', render: guidePage },
+    ],
+  }).then(mountWorkbench);
+})();
+</script>
+<script src="/synora-ui/synora-legacy-a11y.js"></script>
+</body>
+</html>

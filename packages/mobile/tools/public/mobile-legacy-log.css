@@ -1,0 +1,38 @@
+/* QC OneHub Legacy / demo/pipeline-logs.html:
+   inverse console, JetBrains Mono 12px/1.65, timestamp + level + message.
+   Keep text contrast higher than the demo's original muted timestamp. */
+.mobile-runner .legacy-log-console {
+  --log-bg:#1c1b1d;--log-ink:#d8d7dc;--log-time:#a6a3ac;
+  --log-info:#79b8ff;--log-ok:#79d88f;--log-warn:#ffbc7d;--log-err:#ff9292;
+  background:var(--log-bg);color:var(--log-ink);font:400 12px/1.65 var(--font-mono);
+  min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#555259 transparent;
+}
+.mobile-runner .legacy-log-console .legacy-log-row {
+  display:grid;grid-template-columns:minmax(8ch,auto) 6ch minmax(0,1fr);
+  align-items:start;column-gap:10px;padding:1px 0;white-space:normal;
+  color:var(--log-ink);min-width:0;font:inherit;
+}
+.mobile-runner .legacy-log-console .legacy-log-ts {color:var(--log-time);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mobile-runner .legacy-log-console .legacy-log-level {color:var(--log-time);font-weight:700;white-space:nowrap}
+.mobile-runner .legacy-log-console .legacy-log-info .legacy-log-level{color:var(--log-info)}
+.mobile-runner .legacy-log-console .legacy-log-ok .legacy-log-level{color:var(--log-ok)}
+.mobile-runner .legacy-log-console .legacy-log-warn .legacy-log-level{color:var(--log-warn)}
+.mobile-runner .legacy-log-console .legacy-log-err .legacy-log-level{color:var(--log-err)}
+.mobile-runner .legacy-log-console .legacy-log-message {min-width:0;color:var(--log-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.mobile-runner .legacy-log-console .ph,.mobile-runner .legacy-log-console .legacy-log-empty{color:var(--log-time);font:inherit}
+.mobile-runner .legacy-log-count {font:600 10px/1.45 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;}
+.mobile-runner .legacy-log-copy {display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:4px;border:1px solid var(--border-strong);background:var(--surface);color:var(--muted);font-size:12px;font-weight:600;min-height:32px;padding:4px 8px;cursor:pointer}
+.mobile-runner .legacy-log-copy svg {width:14px;height:14px;flex:none;}
+.mobile-runner .legacy-log-copy:enabled:hover {background:var(--brand-soft);color:var(--brand-ink,var(--brand));border-color:var(--brand)}
+.mobile-runner .legacy-log-copy:disabled{cursor:not-allowed;opacity:.55}
+.mobile-runner .term-hd .legacy-log-count {color:#c5c2cb}
+.mobile-runner .term-hd .legacy-log-copy {background:#28262b;color:#e5e2e7;border-color:#59545f;text-transform:none;letter-spacing:0}
+.mobile-runner .term-hd .legacy-log-copy:enabled:hover {background:#34313a;color:#fff;border-color:#79b8ff}
+.mobile-runner .legacy-log-copy:focus-visible,.mobile-runner .legacy-log-console:focus-visible{outline:2px solid #79b8ff;outline-offset:-2px;}
+.mobile-runner .legacy-log-console::-webkit-scrollbar-thumb{background:#555259;border:none}
+@media(max-width:640px){.mobile-runner .legacy-log-console .legacy-log-row{grid-template-columns:minmax(8ch,auto) 5ch minmax(0,1fr);column-gap:6px;font-size:11px;line-height:1.65}.mobile-runner .legacy-log-copy{min-height:44px;min-width:44px}.mobile-runner .legacy-log-count{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.mobile-runner .legacy-log-console,.mobile-runner .legacy-log-copy{transition:none!important;scroll-behavior:auto!important}}
+
+/* Keep error-only checkbox square; label supplies the touch hit area. */
+.syn-page.mobile-runner .term-hd input[type=checkbox]{width:16px;height:16px;min-width:16px;min-height:0;padding:0;flex:0 0 16px}
+@media(max-width:768px){.syn-page.mobile-runner .term-hd label{min-height:44px}}

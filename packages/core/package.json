@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "huyngo92",
+  "keywords": [
+    "synora",
+    "test-automation",
+    "testing",
+    "qa"
+  ],
+  "name": "@synora/core",
+  "description": "Shared project config, runner state, suite metadata and Allure reporting for Synora",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./config": "./src/config.js",
+    "./run-store": "./src/synora-runs.js",
+    "./suite-meta": "./src/synora-suite-meta.js",
+    "./allure": "./src/synora-allure.js",
+    "./http": "./src/http.js",
+    "./package.json": "./package.json",
+    "./ai-full": "./src/ai-full.js",
+    "./studio-project": "./src/studio-project.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "docs"
+  ],
+  "dependencies": {
+    "allure": "3.34.1"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyngo92/synora.git",
+    "directory": "packages/core"
+  }
+}

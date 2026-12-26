@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Synora API Testing</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/synora-logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/synora-logo-32.png">
+  <link rel="apple-touch-icon" href="/assets/synora-logo-192.png">
+  <script src="/assets/synora-theme.js"></script>
+  <script src="/assets/branding.js" defer></script>
+  <link rel="stylesheet" href="/synora-ui/synora-runner.css">
+  <link rel="stylesheet" href="/assets/synora-shell.css">
+  <link rel="stylesheet" href="/synora-ui/synora-studio-fonts.css">
+  <link rel="stylesheet" href="/synora-ui/synora-studio.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy.css">
+  <link rel="stylesheet" href="/synora-ui/synora-legacy-log.css">
+  <link rel="stylesheet" href="/assets/api-legacy.css">
+</head>
+<body class="syn-page syn-studio syn-legacy-studio api-legacy" data-studio-tool="Bruno · REST / SOAP">
+
+<div class="syn-accent"></div>
+<header class="syn-header">
+  <img class="syn-logo" src="/assets/synora-logo.svg" alt="Synora" width="42" height="42">
+  <div class="syn-brand-text">
+    <div class="syn-title">Synora <em>API Testing</em></div>
+    <div class="syn-sub">Bruno<span class="sep">·</span>REST · SOAP</div>
+  </div>
+  <div class="syn-header-right">
+    <button class="syn-theme-btn" data-syn-theme></button>
+  </div>
+</header>
+
+<script src="/synora-ui/synora-runner.js"></script>
+<script>
+(function () {
+  const info = new Map();   // collectionId → { folders, dataFiles, taskCount }
+
+  const toSuite = (c) => ({
+    id: c.id, name: c.name, group: groupOf(c), path: c.relativePath, environments: c.environments || [],
+    envs: c.environments || [], envInferred: false, active: c.active !== false,
+    owners: c.owner || [],
+  });
+  function groupOf(c) {
+    const parts = String(c.relativePath || '').replace(/\\/g, '/').split('/');
+    return parts.length > 1 ? parts[0] : '—';
+  }
+  async function collInfo(ctx, id) {
+    if (!info.has(id)) {
+      const e = encodeURIComponent(id);
+      const [folders, dataFiles, count] = await Promise.all([
+        ctx.api('GET', '/api/collections/' + e + '/folders').catch(() => []),
+        ctx.api('GET', '/api/collections/' + e + '/data-files').catch(() => []),
+        ctx.api('GET', '/api/collections/' + e + '/count').catch(() => null),
+      ]);
+      info.set(id, { folders, dataFiles, taskCount: count ? count.taskCount : 0 });
+    }
+    return info.get(id);
+  }
+  const scopeOf = (r) => [r.taskFilter || 'All', r.dataFilePath ? 'data: ' + r.dataFilePath + (r.iterationCount ? ' ×' + r.iterationCount : '') + (r.parallel ? ' ∥' : '') : ''].filter(Boolean).join(' · ');
+
+  function norm(raw) {
+    const s = raw.summary;
+    const links = [];
+    if (typeof raw.allureReportPath === 'string' && /^\/reports\/allure\/[A-Za-z0-9_-]+\/allure\.html$/.test(raw.allureReportPath)) links.push({ label: 'Allure 3', href: raw.allureReportPath, primary: true });
+    if (raw.reportHtmlPath) links.push({ label: 'HTML report', href: raw.reportHtmlPath, primary: !links.length });
+    if (raw.reportPdfPath) links.push({ label: 'PDF', href: raw.reportPdfPath, download: true });
+    if (raw.reportExcelPath) links.push({ label: 'Excel', href: raw.reportExcelPath, download: true });
+    return {
+      id: raw.id, status: raw.status, cancelled: raw.cancelled, queuedAt: raw.queuedAt, startedAt: raw.startedAt, endedAt: raw.endedAt,
+      exitCode: raw.exitCode, queuePosition: raw.queuePosition,
+      suiteId: raw.collectionId, suiteName: raw.collectionName, suitePath: raw.collectionPath,
+      env: raw.environment === '—' ? '' : raw.environment, scope: scopeOf(raw), links,
+      summary: s && s.totalRequests ? { total: s.totalRequests, pass: s.passCount, fail: s.failCount, error: s.errorCount,
+        extra: [{ k: 'Tổng thời gian request', v: SynoraRunner.ctx.fmtMs(s.totalDuration) }] } : null,
+    };
+  }
+
+  async function runScreen(c, el, ctx) {
+    const { esc } = ctx;
+    const saved = ctx.lsGet('cfg:' + c.id, {});
+    const st = {
+      env: saved.env && c.environments.includes(saved.env) ? saved.env : (c.environments[0] || ''),
+      folder: null, dataFile: '', iter: '', parallel: false, insecure: false,
+    };
+    const inf = await collInfo(ctx, c.id);
+    el.innerHTML = `
+      <div class="cfg-row"><span class="f-label" id="a-env-label">Môi trường</span><div role="group" aria-labelledby="a-env-label" class="chips" id="a-env"></div></div>
+      <div class="cfg-row"><span class="f-label" id="a-folder-label">Phạm vi chạy</span><div role="group" aria-labelledby="a-folder-label" class="chips" id="a-folder"></div></div>
+      <div class="cfg-grid cfg-row">
+        <div><label class="f-label" for="a-data">Data file (CSV / JSON)</label>
+          <select id="a-data"><option value="">— Không (chạy 1 lần) —</option>${inf.dataFiles.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}</select></div>
+        <div><label class="f-label" for="a-iter">Số iteration</label><input type="number" id="a-iter" min="1" placeholder="Tất cả" disabled></div>
+      </div>
+      <div class="cfg-row api-run-flags">
+        <label class="check"><input type="checkbox" id="a-insecure" ${st.insecure ? 'checked' : ''}> --insecure</label>
+        <label class="check" id="a-par-wrap"><input type="checkbox" id="a-par" disabled> --parallel</label>
+      </div>
+      <p class="api-insecure-note" id="a-insecure-note" ${st.insecure ? '' : 'hidden'}>TLS verification đang tắt. Chỉ dùng khi môi trường test yêu cầu.</p>
+      <details class="syn-legacy-help"><summary>Data file và tùy chọn chạy</summary><div>Chọn CSV / JSON để lặp theo từng dòng dữ liệu. Bỏ trống số iteration để chạy tất cả. --parallel chỉ khả dụng khi chọn data file. --insecure bỏ xác minh chứng chỉ TLS.</div></details>`;
+    const save = () => ctx.lsSet('cfg:' + c.id, { env: st.env });
+    function paintEnv() {
+      const box = document.getElementById('a-env');
+      box.innerHTML = c.environments.length
+        ? c.environments.map((e) => `<button type="button" class="chip ${st.env === e ? 'on' : ''}" data-env="${esc(e)}" aria-pressed="${st.env === e}">${esc(e)}</button>`).join('')
+        : '<span class="page-sub">Collection không có thư mục environments/</span>';
+    }
+    function paintFolders() {
+      const box = document.getElementById('a-folder');
+      box.innerHTML = inf.folders.length
+        ? [`<button type="button" class="chip ${st.folder === null ? 'on' : ''}" data-f="" aria-pressed="${st.folder === null}">Tất cả</button>`, ...inf.folders.map((f) => `<button type="button" class="chip ${st.folder === f ? 'on' : ''}" data-f="${esc(f)}" aria-pressed="${st.folder === f}">${esc(f)}</button>`)].join('')
+        : '<span class="page-sub">Không có thư mục con — chạy toàn bộ collection</span>';
+    }
+    function selectChip(box, selected) { for (const b of box.querySelectorAll('button.chip')) { b.classList.toggle('on', b === selected); b.setAttribute('aria-pressed', String(b === selected)); } }
+    document.getElementById('a-env').addEventListener('click', (e) => { const x = e.target.closest('[data-env]'); if (!x) return; st.env = x.dataset.env; save(); selectChip(e.currentTarget,x); ctx.refreshHint(); });
+    document.getElementById('a-folder').addEventListener('click', (e) => { const x = e.target.closest('[data-f]'); if (!x) return; st.folder = x.dataset.f || null; selectChip(e.currentTarget,x); ctx.refreshHint(); });
+    document.getElementById('a-insecure').onchange = (e) => { st.insecure = e.target.checked; document.getElementById('a-insecure-note').hidden = !st.insecure; save(); };
+    document.getElementById('a-data').onchange = (e) => {
+      st.dataFile = e.target.value;
+      document.getElementById('a-iter').disabled = !st.dataFile;
+      document.getElementById('a-par').disabled = !st.dataFile;
+      ctx.refreshHint();
+    };
+    document.getElementById('a-iter').oninput = (e) => { st.iter = e.target.value; };
+    document.getElementById('a-par').onchange = (e) => { st.parallel = e.target.checked; };
+    paintEnv(); paintFolders();
+    return {
+      getBody: () => ({
+        collectionId: c.id, environment: st.env, taskFilter: st.folder || undefined, insecure: st.insecure,
+        dataFilePath: st.dataFile || undefined,
+        parallel: st.dataFile ? st.parallel : undefined,
+        iterationCount: st.dataFile && st.iter ? parseInt(st.iter, 10) : undefined,
+      }),
+      meta: (b) => ({ env: b.environment, scope: scopeOf(b) }),
+      hint: () => st.env || !c.environments.length
+        ? { html: `<b>${esc(st.env || 'Default')}</b> · ${esc(st.folder || 'toàn bộ')}${st.dataFile ? ' · data: ' + esc(st.dataFile) : ''}` }
+        : { block: 'Chọn môi trường để chạy' },
+    };
+  }
+
+  /* ── Detail: bảng kết quả theo request (cùng kiểu bảng script của DB / test của Web) ── */
+  function renderDetail(run, el, ctx) {
+    const { esc } = ctx;
+    let shown = '', filt = 'all', data = null;
+    el.innerHTML = '<div id="a-results"></div>';
+    const pillCls = (st) => st === 'pass' ? 'pass' : st === 'fail' ? 'fail' : 'error';
+    function paint() {
+      const box = document.getElementById('a-results');
+      if (!box || !data) return;
+      const all = data.groups.flatMap((g) => g.requests.map((r) => ({ ...r, group: g.name })));
+      if (!all.length) { box.innerHTML = ''; return; }
+      const n = (st) => all.filter((r) => r.status === st).length;
+      const rows = all.filter((r) => filt === 'all' || (filt === 'bad' ? r.status !== 'pass' : r.status === filt)).map((r) => `<tr>
+        <td>${esc(r.group || '—')}</td>
+        <td><div class="req-nm">${esc(r.name)}</div><div class="req-url"><b>${esc(r.method)}</b>${esc(String(r.url || '').split(/[?#]/,1)[0].replace(/(\w+:\/\/)[^/]*@/,'$1…@'))}</div>
+          ${r.error || (r.failed || []).length || /[?#]/.test(String(r.url || '')) || /:\/\/[^/]*@/.test(String(r.url || '')) ? `<details class="syn-legacy-help api-request-diagnostic"><summary>Chi tiết request${(r.failed || []).length ? ` · ${r.failed.length} assertion` : ''}</summary><div><div class="req-url">${esc(r.url || '')}</div>${r.error ? `<div class="res-err">${esc(String(r.error).slice(0, 600))}</div>` : ''}${(r.failed || []).length ? `<div class="res-err">${r.failed.map((f) => '✕ ' + esc(f)).join('\n')}</div>` : ''}</div></details>` : ''}</td>
+        <td>${r.httpStatus != null && r.httpStatus > 0 ? `<span class="tag ${r.httpStatus < 300 ? 'ok' : 'warn'}">${esc(r.httpStatus)}</span>` : '<span class="tag">N/A</span>'}</td>
+        <td><span class="pill ${pillCls(r.status)}">${esc(r.status.toUpperCase())}</span></td>
+        <td class="num">${r.responseTime > 0 ? ctx.fmtMs(r.responseTime) : '—'}</td></tr>`).join('');
+      const seg = [['all', 'Tất cả', all.length], ['pass', 'Pass', n('pass')], ['bad', 'Fail / Error', all.length - n('pass')]];
+      box.innerHTML = `<div class="panel"><div class="panel-hd"><div class="panel-title">Kết quả theo request<small>${n('pass')} pass · ${n('fail')} fail · ${n('error')} error</small></div>
+          <div class="res-tools"><div class="seg" role="group" aria-label="Lọc kết quả">${seg.map(([k, l, c]) => `<button type="button" data-af="${k}" aria-pressed="${filt === k}" class="${filt === k ? 'on' : ''}">${l} <span class="n">${c}</span></button>`).join('')}</div></div></div>
+        <div class="api-result-scroll" tabindex="0" role="region" aria-label="Kết quả request"><table class="sr-tbl"><thead><tr><th>Thư mục</th><th>Request</th><th>HTTP</th><th>Kết quả</th><th>Thời gian</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="5" class="sr-note" style="text-align:center;padding:18px">Không có request khớp bộ lọc</td></tr>'}</tbody></table></div></div>`;
+    }
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-af]'); if (b) { const focused = b === document.activeElement; filt = b.dataset.af; paint(); if (focused) el.querySelector(`[data-af="${filt}"]`)?.focus(); } });
+    async function load() {
+      const r = ctx.run(run.id);
+      if (!r || ctx.isActive(r) || !r.raw.reportJsonPath || shown === r.raw.reportJsonPath) return;
+      shown = r.raw.reportJsonPath;
+      try {
+        data = await ctx.api('GET', '/api/run/' + encodeURIComponent(run.id) + '/results');
+        // Có fail → mở sẵn bộ lọc Fail / Error
+        if (data.groups.some((g) => g.requests.some((x) => x.status !== 'pass'))) filt = 'bad';
+        paint();
+      } catch { shown = ''; }
+    }
+    load();
+    return { update: load };
+  }
+
+  SynoraRunner.init({
+    noun: { suite: 'Suite', suites: 'Suites', unit: 'request', units: 'request' },
+    subtitle: 'Chọn 1 suite (Bruno collection trong automation/) để cấu hình và chạy',
+    historyHint: 'lưu tại test-results/history.json',
+    queueWorkbench: true,
+    loadSuites: async (ctx) => (await ctx.api('GET', '/api/collections')).map(toSuite),
+    // Thẻ môi trường = các file trong environments/ · tạm tắt / owner: "synora": { "active": false, "owner": [...] } trong bruno.json
+    suiteMeta: {
+      editEnv: false,
+      editOwner: true,
+      save: async (s, p, ctx) => toSuite(await ctx.api('PATCH', '/api/collection-meta', { id: s.id, owner: p.owner })),
+    },
+    norm,
+    runScreen,
+    renderDetail,
+    suiteFacts: async (c, ctx) => {
+      const inf = await collInfo(ctx, c.id);
+      return [
+        { k: 'Request', v: inf.taskCount || '—' },
+        { k: 'Môi trường', v: c.environments.length },
+        { k: 'Thư mục', v: inf.folders.length },
+        { k: 'Data file', v: inf.dataFiles.length },
+      ];
+    },
+    countLine: (c, line) => {
+      if (/^Request completed:/.test(line)) c.req++;
+      const t = line.trim();
+      if (t.startsWith('✓')) c.pass++;
+      else if (t.startsWith('✕') || t.startsWith('✗')) c.fail++;
+    },
+    progressTotal: (r) => r.raw && r.raw.dataFilePath ? 0 : ((info.get(r.suiteId) || {}).taskCount || 0),
+    rerunBody: (r) => {
+      const x = r.raw;
+      return x && x.collectionId ? { collectionId: x.collectionId, environment: x.environment, taskFilter: x.taskFilter || undefined,
+        dataFilePath: x.dataFilePath || undefined, iterationCount: x.iterationCount || undefined, parallel: x.parallel || undefined, insecure: false } : null;
+    },
+  });
+})();
+</script>
+<script src="/synora-ui/synora-studio.js"></script>
+<script src="/synora-ui/synora-legacy-log.js"></script>
+<script src="/synora-ui/synora-legacy-a11y.js"></script>
+</body>
+</html>

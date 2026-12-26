@@ -1,0 +1,14 @@
+name: Local synthetic workflow
+env: [local]
+vars:
+  sample: hello
+steps:
+  - id: initial
+    tool: set
+    with:
+      vars:
+        result: "${vars.sample}"
+  - id: pause
+    tool: wait
+    with:
+      seconds: 0

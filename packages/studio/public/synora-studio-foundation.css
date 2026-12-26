@@ -1,0 +1,42 @@
+/* Shared, opt-in visual foundation for the Synora runner Studios.
+   Decorative borders remain neutral; only interactive control outlines use the
+   stronger AA non-text contrast token. Mobile-specific workflows stay separate. */
+:is(.syn-studio,.mobile-runner){
+ --font-sans:'Studio Plex',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+ --font-mono:'Studio Mono','SF Mono',Consolas,monospace;
+ --bg:#f3f5f8;--bg-2:#e9eef3;--surface:#fff;--surface-2:#f8fafc;
+ --ink:#1d2939;--ink-2:#344054;--muted:#475467;--dim:#58677b;--faint:#58677b;
+ --border:#d7dfe8;--border-strong:#b8c6d6;--control-border:#75869b;--rule:#e5eaf0;
+ --brand:#0066b3;--brand-dark:#004f8c;--brand-soft:#e7f1fa;--brand-tint:rgba(0,102,179,.13);
+ --ok:#217044;--ok-soft:#e7f5ec;--warn:#9a4b08;--warn-soft:#fff2dc;--err:#b4232c;--err-soft:#fde9eb;
+ --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--radius:6px;--radius-sm:4px;--shadow-sm:none;--shadow:none;--syn-header-h:64px;--studio-console:#111b2a;--studio-console-top:#1b293b;--studio-console-ink:#d8e4f1;--studio-console-muted:#a8b9cf;
+ font:400 15px/1.55 var(--font-sans);font-feature-settings:normal;color:var(--ink);background:var(--bg);
+}
+html.dark :is(.syn-studio,.mobile-runner),html.is-dark :is(.syn-studio,.mobile-runner){
+ --bg:#121923;--bg-2:#1a2432;--surface:#1a2330;--surface-2:#202d3d;
+ --ink:#edf4fc;--ink-2:#d5e0ed;--muted:#b2c2d5;--dim:#9eb0c5;--faint:#8a9db4;
+ --border:#344358;--border-strong:#52667d;--control-border:#75869b;--rule:#2d3a4d;--brand:#79bafa;--brand-dark:#4a9adf;--brand-soft:#173751;--brand-tint:rgba(121,186,250,.22);
+ --ok:#7fdaa2;--ok-soft:#173b2e;--warn:#ffbd70;--warn-soft:#473321;--err:#ff9398;--err-soft:#47252f;
+ --studio-console:#101720;--studio-console-top:#1c2937;--studio-console-ink:#dce8f5;--studio-console-muted:#a7b8ce;
+}
+
+.syn-page:is(.syn-studio,.mobile-runner) :is(input,select,textarea){border-color:var(--control-border)}
+.syn-page:is(.syn-studio,.mobile-runner) input[type=checkbox]:not(:checked):not(:indeterminate){border-color:var(--control-border)}
+.syn-page:is(.syn-studio,.mobile-runner) :is(.seg,.switch){border-color:var(--control-border)}
+.syn-page:is(.syn-studio,.mobile-runner) :is(input,select,textarea):focus-visible{border-color:var(--brand);outline:2px solid var(--brand);outline-offset:2px}
+.syn-page:is(.syn-studio,.mobile-runner) .chip{transition:background-color .15s,color .15s,border-color .15s}
+.syn-page:is(.syn-studio,.mobile-runner) .seg button:focus-visible{outline:2px solid var(--brand);outline-offset:-3px}
+.syn-page:is(.syn-studio,.mobile-runner) .seg button.on:focus-visible{outline-color:var(--surface)}
+.syn-page:is(.syn-studio,.mobile-runner) :is(summary,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media(max-width:768px),(pointer:coarse){
+ .syn-page:is(.syn-studio,.mobile-runner) :is(input:not([type=checkbox]),select,textarea){font-size:16px;min-height:44px}
+ .syn-page:is(.syn-studio,.mobile-runner) .filter-bar :is(.seg button,.chip),.syn-page:is(.syn-studio,.mobile-runner) .run-cta .btn.btn-lg,.syn-page:is(.syn-studio,.mobile-runner) .btn{min-height:44px}
+ .syn-page:is(.syn-studio,.mobile-runner) :is(.seg button,.icon-btn,.syn-theme-btn){min-width:44px;min-height:44px}
+ .syn-page:is(.syn-studio,.mobile-runner) .filter-bar,.syn-page:is(.syn-studio,.mobile-runner) .filter-bar .chips{gap:8px}
+ .syn-page:is(.syn-studio,.mobile-runner) .studio-top-nav a{min-height:44px}
+ .syn-page:is(.syn-studio,.mobile-runner) label.check{min-height:44px;display:flex;align-items:center;gap:8px}
+ .syn-page:is(.syn-studio,.mobile-runner) .chip{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ .syn-page:is(.syn-studio,.mobile-runner) :is(button,a,input,select,textarea){transition:none!important;animation:none!important}
+}

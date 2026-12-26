@@ -1,0 +1,67 @@
+{
+  "name": "@synora/api",
+  "version": "2.0.0",
+  "description": "Local Bruno API testing studio with suite execution, history, and Allure reports",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "type": "commonjs",
+  "main": "src/server.js",
+  "bin": {
+    "synora-api": "bin/synora-api.js"
+  },
+  "files": [
+    "src/",
+    "bin/",
+    "public/",
+    "docs/",
+    "README.md",
+    "studio",
+    "mcp"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "studio": "node studio/index.js"
+  },
+  "dependencies": {
+    "@synora/core": "2.0.0",
+    "@synora/studio": "2.0.0",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.55.0"
+  },
+  "peerDependencies": {
+    "@usebruno/cli": ">=3 <4"
+  },
+  "peerDependenciesMeta": {
+    "@usebruno/cli": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "api-testing",
+    "bruno",
+    "allure",
+    "test-automation",
+    "studio"
+  ],
+  "author": "huyngo92",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/server.js",
+    "./mcp": "./mcp/tools.js",
+    "./package.json": "./package.json",
+    "./mcp/trial": "./mcp/trial.js",
+    "./mcp/full": "./mcp/full.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyngo92/synora.git",
+    "directory": "packages/api"
+  }
+}

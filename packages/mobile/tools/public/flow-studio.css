@@ -1,0 +1,116 @@
+/* Maestro-inspired local authoring. Uses the mobile-only corporate theme tokens. */
+.mobile-runner #mobile-recorder,.mobile-runner #mobile-recorder *{min-width:0}
+.mobile-runner #mobile-recorder [hidden]{display:none!important}
+.mobile-runner #mobile-recorder .flow-page-head{margin-bottom:12px}
+.mobile-runner #mobile-recorder .flow-studio-grid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,.85fr) minmax(0,1.02fr);gap:12px;align-items:start}
+.mobile-runner #mobile-recorder .flow-studio-grid>.panel{min-width:0;overflow:hidden;margin:0}
+.mobile-runner #mobile-recorder .panel-hd{flex-wrap:wrap;gap:8px;min-height:42px;padding:10px 12px}
+.mobile-runner #mobile-recorder .panel-bd{padding:12px}
+.mobile-runner #mobile-recorder .flow-editor-tabs,.mobile-runner #mobile-recorder .flow-preview-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.mobile-runner #mobile-recorder .flow-editor-tabs button[aria-pressed=true],.mobile-runner #mobile-recorder .flow-command-grid button[aria-pressed=true]{color:var(--brand);border-color:var(--brand);background:var(--brand-soft,var(--surface-2));font-weight:600}
+.mobile-runner #mobile-recorder .flow-editor-tabs .btn{flex:1;min-height:34px}
+.mobile-runner #mobile-recorder .flow-editor-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.mobile-runner #mobile-recorder .flow-editor-meta .editor-label{margin:0}
+.mobile-runner #mobile-recorder .flow-label{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.mobile-runner #mobile-recorder #yaml,.mobile-runner #mobile-recorder #source-yaml,.mobile-runner #mobile-recorder #recorded-preview{font:400 12px/1.55 var(--font-mono);border:1px solid var(--border-strong);color:var(--ink);background:var(--surface);min-height:325px;max-height:none;width:100%;border-radius:4px;resize:vertical;padding:10px;margin-top:5px;white-space:pre;overflow:auto;overflow-wrap:normal;tab-size:2}
+.mobile-runner #mobile-recorder #yaml::placeholder,.mobile-runner #mobile-recorder #source-yaml::placeholder{color:var(--muted)}
+.mobile-runner #mobile-recorder #recorded-preview{min-height:120px}
+.mobile-runner #mobile-recorder .flow-pending{border:1px solid var(--border-strong);border-radius:4px;padding:9px;margin:10px 0;background:var(--surface-2)}
+.mobile-runner #mobile-recorder .flow-pending .check{margin:8px 0}
+.mobile-runner #mobile-recorder #source-flow,.mobile-runner #mobile-recorder #source-filter{width:100%;margin-bottom:6px}
+.mobile-runner #mobile-recorder #source-state,#mobile-runner #mobile-recorder #recording-status{margin:9px 0;overflow-wrap:anywhere}
+.mobile-runner #mobile-recorder #diff{max-height:200px;min-height:50px;font-size:11px}
+.mobile-runner #mobile-recorder .flow-preview-pane .panel-bd{padding:0 10px 10px}
+.mobile-runner #mobile-recorder .device-preview{min-height:380px;margin:0 -10px 8px;padding:16px 8px;border-radius:0;border:0;border-bottom:1px solid var(--border);background-color:var(--bg-2);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:12px 12px;display:flex;align-items:center;justify-content:center}
+.mobile-runner #mobile-recorder .flow-phone-frame{width:min(100%,228px);border:6px solid #272b32;border-radius:24px;padding:6px;background:var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.15);min-height:280px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mobile-runner #mobile-recorder .flow-phone-frame #screenshot{width:100%;height:auto;max-height:400px;object-fit:contain;border-radius:9px;flex:none;cursor:crosshair}
+.mobile-runner #mobile-recorder #screen-placeholder{max-width:none;font-size:12px;text-align:center;padding:14px 9px}
+.mobile-runner #mobile-recorder #screen-placeholder svg{display:block;width:38px;height:38px;margin:0 auto 9px;color:var(--muted)}
+.mobile-runner #mobile-recorder #screen-placeholder p{font-weight:600;margin:0 0 6px}
+.mobile-runner #mobile-recorder #screen-placeholder small{display:block;font-size:11px}
+.mobile-runner #mobile-recorder #tree{max-height:200px}
+.mobile-runner #mobile-recorder .flow-target-card{padding:10px;border:1px solid var(--border);background:var(--surface-2);border-radius:4px;overflow-wrap:anywhere}
+.mobile-runner #mobile-recorder .flow-target-card code{display:block;font:500 12px/1.5 var(--font-mono);color:var(--brand);overflow-wrap:anywhere}
+.mobile-runner #mobile-recorder #target-meta{margin:5px 0 0;font-size:11px}
+.mobile-runner #mobile-recorder .flow-command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.mobile-runner #mobile-recorder .flow-command-grid .btn{font:600 12px/1.25 var(--font-mono);min-width:0;white-space:normal;overflow-wrap:anywhere;padding:8px}
+.mobile-runner #mobile-recorder #command-preview{background:var(--surface-2);color:var(--ink);padding:8px;min-height:44px;max-height:130px;font-size:11px;margin:5px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mobile-runner #mobile-recorder .flow-inspector-pane .f-label{margin-top:6px}
+.mobile-runner #mobile-recorder #picker-fields{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);gap:6px}
+.mobile-runner #mobile-recorder #picker-fields .toolbar{flex-wrap:wrap}
+.mobile-runner #mobile-recorder #candidate{height:auto;min-height:98px;width:100%;font:400 12px/1.4 var(--font-mono);overflow:auto}
+.mobile-runner #mobile-recorder .flow-feedback{margin-top:12px;overflow:hidden}
+.mobile-runner #mobile-recorder .flow-console-shell{background:var(--inverse-bg,#18191c);color:#D8D7DC;border-radius:4px;padding:8px 14px 12px;margin:10px 12px 0}
+.mobile-runner #mobile-recorder .flow-log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.mobile-runner #mobile-recorder .flow-log-meta{font:500 10px/1.4 var(--font-mono);color:#A6A4AB;text-transform:uppercase;letter-spacing:.06em}
+.mobile-runner #mobile-recorder .flow-log-actions{display:flex;gap:6px}
+.mobile-runner #mobile-recorder .flow-log-actions .btn{color:#D8D7DC;background:transparent;border-color:#5e5c64}
+.mobile-runner #mobile-recorder .flow-log-actions .btn:not(:disabled):hover{color:#fff;border-color:#A6A4AB;background:#34343a}
+.mobile-runner #mobile-recorder .flow-log{background:transparent;color:#D8D7DC;font:400 12px/1.65 var(--font-mono);padding:0;min-height:64px;max-height:180px;overflow:auto;overflow-wrap:anywhere;border-radius:0}
+.mobile-runner #mobile-recorder .flow-log:focus-visible{outline:2px solid #3B8FD4;outline-offset:2px}
+.mobile-runner #mobile-recorder .flow-log-empty{margin:0;color:#A6A4AB}
+.mobile-runner #mobile-recorder .flow-feedback-note{padding:6px 12px;margin:0}
+.mobile-runner #mobile-recorder .toolbar{flex-wrap:wrap;gap:6px}
+.mobile-runner #mobile-recorder .btn:focus-visible,.mobile-runner #mobile-recorder summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media(max-width:1120px){.mobile-runner #mobile-recorder .flow-studio-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.mobile-runner #mobile-recorder .flow-inspector-pane{grid-column:1/-1}.mobile-runner #mobile-recorder .flow-command-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){.mobile-runner #mobile-recorder .flow-studio-grid{grid-template-columns:minmax(0,1fr);gap:10px}.mobile-runner #mobile-recorder .flow-inspector-pane{grid-column:auto}.mobile-runner #mobile-recorder .flow-command-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mobile-runner #mobile-recorder .btn{min-height:44px}.mobile-runner #mobile-recorder :is(input:not([type=checkbox]),select,textarea){font-size:16px}.mobile-runner #mobile-recorder #yaml,.mobile-runner #mobile-recorder #source-yaml{min-height:260px}.mobile-runner #mobile-recorder .device-preview{min-height:280px}.mobile-runner #mobile-recorder .flow-phone-frame{width:min(100%,210px)}}
+@media(prefers-reduced-motion:reduce){.mobile-runner #mobile-recorder *{transition:none!important;animation:none!important}}
+/* Legacy polish: reclaim work surface without hiding actionable guard messages. */
+.mobile-runner #mobile-recorder .flow-page-head{margin-bottom:8px}
+.mobile-runner #mobile-recorder .flow-page-head .page-sub{margin-top:3px}
+.mobile-runner #mobile-recorder #record-config{margin:0;max-width:none}
+.mobile-runner #mobile-recorder #record-config>.panel-hd{padding:8px 10px;min-height:0}
+.mobile-runner #mobile-recorder #record-config>.panel-bd{padding:8px 10px}
+.mobile-runner #mobile-recorder #record-config #mobile-config{gap:8px}
+.mobile-runner #mobile-recorder #record-config #mobile-config .cfg-grid{gap:8px}
+.mobile-runner #mobile-recorder #record-config #mobile-config>.cfg-row{margin:0}
+.mobile-runner #mobile-recorder .flow-policy{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:8px 0 10px;padding:6px 10px;border-left:1px solid var(--border)}
+.mobile-runner #mobile-recorder .flow-policy>p{margin:0;color:var(--ink-2,var(--ink));flex:1 1 260px}
+.mobile-runner #mobile-recorder .flow-policy>.mobile-help{margin:0;flex:0 1 auto}
+.mobile-runner #mobile-recorder .flow-policy>.mobile-help[open]{flex:1 1 100%}
+.mobile-runner #mobile-recorder .flow-studio-grid{gap:10px}
+.mobile-runner #mobile-recorder .panel-hd{padding:8px 10px;min-height:36px}
+.mobile-runner #mobile-recorder .panel-bd{padding:10px}
+.mobile-runner #mobile-recorder .flow-editor-tabs,.mobile-runner #mobile-recorder .flow-preview-toolbar{padding:5px 8px}
+.mobile-runner #mobile-recorder :is(#draft-panel,#source-panel){display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.mobile-runner #mobile-recorder :is(#draft-panel,#source-panel)>*{margin:0}
+.mobile-runner #mobile-recorder :is(#draft-panel,#source-panel)>.cfg-row:not(.cfg-grid){margin:0}
+.mobile-runner #mobile-recorder .flow-editor-meta{margin:0}
+.mobile-runner #mobile-recorder #yaml,.mobile-runner #mobile-recorder #source-yaml{min-height:175px;height:clamp(175px,26vh,280px);margin:0;line-height:1.6}
+.mobile-runner #mobile-recorder .flow-critical{margin:0;color:var(--ink-2,var(--ink))}
+.mobile-runner #mobile-recorder .flow-target-card{padding:7px 9px}
+.mobile-runner #mobile-recorder .flow-target-card .flow-label{margin:0 0 3px}
+.mobile-runner #mobile-recorder #target-meta{margin:3px 0 0}
+.mobile-runner #mobile-recorder .flow-inspector-pane .cfg-row{margin:7px 0 0}
+.mobile-runner #mobile-recorder .flow-inspector-pane .f-label{margin-top:0;margin-bottom:4px}
+.mobile-runner #mobile-recorder .flow-inspector-pane .sr-note{margin:5px 0}
+.mobile-runner #mobile-recorder .flow-command-grid{gap:5px;margin-top:5px}
+.mobile-runner #mobile-recorder .flow-command-grid .btn{padding:6px}
+.mobile-runner #mobile-recorder .flow-inspector-pane .flow-label:last-of-type{margin-top:7px}
+.mobile-runner #mobile-recorder #command-preview{min-height:36px;margin:3px 0 7px;padding:6px}
+.mobile-runner #mobile-recorder .flow-preview-pane .panel-bd{padding:0 8px 8px}
+.mobile-runner #mobile-recorder .device-preview{min-height:240px;margin:0 -8px 4px;padding:10px 6px}
+.mobile-runner #mobile-recorder .flow-phone-frame{min-height:205px;width:min(100%,195px);border-width:5px;border-radius:18px}
+.mobile-runner #mobile-recorder .flow-phone-frame:has(#screenshot:not([hidden])){width:min(100%,240px);min-height:0}
+.mobile-runner #mobile-recorder .flow-phone-frame #screenshot{width:auto;height:auto;max-width:100%;max-height:320px}
+.mobile-runner #mobile-recorder #screen-placeholder svg{width:27px;height:27px;margin-bottom:5px}
+.mobile-runner #mobile-recorder .flow-feedback{margin-top:10px}
+.mobile-runner #mobile-recorder .flow-log{min-height:64px;max-height:150px}
+.mobile-runner #mobile-recorder #candidate{min-height:82px}
+.mobile-runner #mobile-recorder #picker-fields{margin-bottom:7px;padding-bottom:6px;gap:5px}
+.mobile-runner #mobile-recorder input:focus-visible,.mobile-runner #mobile-recorder select:focus-visible,.mobile-runner #mobile-recorder textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+@media(min-width:760px){
+ .mobile-runner #mobile-recorder #record-config{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0}
+ .mobile-runner #mobile-recorder #record-config>.panel-hd{border:0;align-self:center}
+ .mobile-runner #mobile-recorder #record-config>.panel-hd .panel-title{font:600 11px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.04em}
+}
+@media(max-width:759px){
+ .mobile-runner #mobile-recorder .flow-policy{display:block}
+ .mobile-runner #mobile-recorder .flow-policy>.mobile-help{margin-top:2px}
+ .mobile-runner #mobile-recorder .toolbar,.mobile-runner #mobile-recorder .flow-command-grid,.mobile-runner #mobile-recorder .flow-editor-tabs{gap:8px}
+ .mobile-runner #mobile-recorder .btn,.mobile-runner #mobile-recorder summary,.mobile-runner #mobile-recorder select,.mobile-runner #mobile-recorder input:not([type=checkbox]){min-height:44px}
+ .mobile-runner #mobile-recorder :is(input:not([type=checkbox]),select,textarea){font-size:16px}
+ .mobile-runner #mobile-recorder #yaml,.mobile-runner #mobile-recorder #source-yaml{min-height:220px;height:260px}
+ .mobile-runner #mobile-recorder .device-preview{min-height:220px}
+ .mobile-runner #mobile-recorder .flow-phone-frame{min-height:195px}
+}
