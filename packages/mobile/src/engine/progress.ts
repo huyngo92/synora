@@ -2,24 +2,27 @@ import type {PreparedRun} from './prepare';
 import type {Platform} from '../schema/model';
 import type {Status,Summary} from '../reports/report';
 import {manualAlias} from '../schema/manual';
+import {safeStepNotice,safeStepFailure,isSafeStepFailure} from './step-diagnostics';
 export type ProgressStatus='queued'|'running'|'passed'|'failed'|'error'|'cancelled'|'not-run';
 export type ProgressCounts={total:number;queued:number;running:number;passed:number;failed:number;error:number;cancelled:number;notRun:number;completed:number};
-export interface ProgressStep {id:string;index:number;total:number;command:string;description:string;selectorRef?:string;helper?:string;flowScope?:string;manualSteps?:number[];manualAction?:string;manualExpected?:string;status:ProgressStatus;startedAt?:string;endedAt?:string;durationMs?:number}
+export interface ProgressStep {id:string;index:number;total:number;command:string;description:string;selectorRef?:string;helper?:string;flowScope?:string;manualSteps?:number[];manualAction?:string;manualExpected?:string;status:ProgressStatus;startedAt?:string;endedAt?:string;durationMs?:number;notices?:{at:string;message:string}[];failureDetail?:string}
 export interface ProgressCase {key:string;id:string;name:string;group?:string;phase?:'setup'|'teardown';manualReference?:string;ordinal:number;total:number;status:ProgressStatus;startedAt?:string;endedAt?:string;stepIndex?:number;stepTotal:number;currentStep?:ProgressStep;steps:ProgressStep[]}
 export interface ProgressDevice {id:string;platform:Platform;status:ProgressStatus;counts:ProgressCounts;currentCaseKey?:string;cases:ProgressCase[]}
 export interface ProgressSnapshot {version:1;updatedAt:string;counts:ProgressCounts;devices:ProgressDevice[]}
 export interface ProgressPlan {device:string;platform:Platform;test:ProgressCase}
 type TerminalStatus='passed'|'failed'|'error'|'cancelled';
-interface EndStep {id:string;status:TerminalStatus;startedAtMs?:number;durationMs?:number}
+interface EndStep {id:string;status:TerminalStatus;startedAtMs?:number;durationMs?:number;failureDetail?:string}
 export type ProgressEvent =
   | {kind:'plan';cases:ProgressPlan[]}
   | {kind:'case-start';key:string;at:string}
   | {kind:'step-start';key:string;id:string;at:string}
-  | {kind:'step-end';key:string;id:string;status:TerminalStatus;at:string;durationMs?:number}
+  | {kind:'step-note';key:string;id:string;at:string;message:string}
+  | {kind:'step-end';key:string;id:string;status:TerminalStatus;at:string;durationMs?:number;failureDetail?:string}
   | {kind:'case-end';key:string;status:TerminalStatus;at:string;startedAt?:string;steps?:EndStep[]}
   | {kind:'finish';status:TerminalStatus;at:string};
 export type ProgressSink=(event:ProgressEvent)=>void;
 export const now=()=>new Date().toISOString();
+const validAt=(at:unknown):at is string=>typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(at)&&Number.isFinite(Date.parse(at))&&new Date(at).toISOString()===at;
 const statuses=new Set<string>(['passed','failed','error','cancelled']);
 const terminal=(s:ProgressStatus):s is TerminalStatus=>statuses.has(s);
 export function terminalProgress(status:Status):TerminalStatus {return statuses.has(status)?status as TerminalStatus:'error';}
@@ -58,7 +61,7 @@ export function progressCount(cases:ProgressCase[]):ProgressCounts{
 }
 export function emitProgress(sink:ProgressSink|undefined,event:ProgressEvent){try{sink?.(event);}catch{/* Observer must not change execution. */}}
 export function progressResult(key:string,summary:Summary):ProgressEvent{
-  return {kind:'case-end',key,status:terminalProgress(summary.status),at:summary.endedAt??now(),startedAt:summary.startedAt,steps:summary.steps.filter(s=>statuses.has(s.status)).map(s=>({id:s.id,status:s.status as TerminalStatus,startedAtMs:s.startedAtMs,durationMs:s.durationMs}))};
+  return {kind:'case-end',key,status:terminalProgress(summary.status),at:summary.endedAt??now(),startedAt:summary.startedAt,steps:summary.steps.filter(s=>statuses.has(s.status)).map(s=>({id:s.id,status:s.status as TerminalStatus,startedAtMs:s.startedAtMs,durationMs:s.durationMs,failureDetail:safeStepFailure(s.failureCategory,s.error)}))};
 }
 // A Studio run retains a plan and only the safe progress state; no PreparedRun, scope, credentials or driver data.
 export class ProgressTracker {
@@ -67,7 +70,8 @@ export class ProgressTracker {
   private setPlan(plans:ProgressPlan[]){this.plans=plans;this.byKey=new Map(plans.map(p=>[p.test.key,p]));this.stepMaps=new Map(plans.map(p=>[p.test.key,new Map(p.test.steps.map(s=>[s.id,s]))]));this.changed=now();}
   apply(event:ProgressEvent){
     if(event.kind==='plan'){this.setPlan(event.cases);return;}
-    this.changed=event.at;
+    if(!validAt(event.at))return;
+    if(event.kind!=='step-note')this.changed=event.at;
     if(event.kind==='finish'){
       for(const {test:c} of this.plans){
         if(c.status==='queued'){c.status='not-run';for(const s of c.steps)if(s.status==='queued')s.status='not-run';}
@@ -77,19 +81,24 @@ export class ProgressTracker {
     const c=this.byKey.get(event.key)?.test;if(!c)return;
     if(event.kind==='case-start'){if(c.status==='queued'){c.status='running';c.startedAt=event.at;}return;}
     if(event.kind==='case-end'){
-      c.startedAt??=event.startedAt;
+      if(validAt(event.startedAt))c.startedAt??=event.startedAt;
       for(const result of event.steps??[]){const s=this.stepMaps.get(event.key)?.get(result.id);if(!s)continue;
-        if(typeof result.startedAtMs==='number'&&Number.isFinite(result.startedAtMs))s.startedAt??=new Date(result.startedAtMs).toISOString();
+        if(typeof result.startedAtMs==='number'&&Number.isFinite(new Date(result.startedAtMs).getTime()))s.startedAt??=new Date(result.startedAtMs).toISOString();
         if(typeof result.durationMs==='number'&&Number.isFinite(result.durationMs))s.durationMs=result.durationMs;
-        s.status=result.status;s.endedAt??=event.at;
+        s.status=result.status;s.endedAt??=event.at;if(isSafeStepFailure(result.failureDetail))s.failureDetail=result.failureDetail;
         if((c.stepIndex??0)<=s.index){c.stepIndex=s.index;c.currentStep=s;}
       }
       this.close(c,event.status,event.at);return;
     }
     const s=this.stepMaps.get(event.key)?.get(event.id);if(!s||terminal(c.status)||c.status==='not-run')return;
+    if(event.kind==='step-note'){
+      if(s.status!=='running'||!safeStepNotice(event.message))return;
+      this.changed=event.at;
+      const notices=s.notices??=[];if(notices.at(-1)?.message!==event.message){notices.push({at:event.at,message:event.message});if(notices.length>48)notices.shift();}return;
+    }
     c.status='running';c.startedAt??=event.at;c.stepIndex=s.index;c.currentStep=s;
     if(event.kind==='step-start'){s.status='running';s.startedAt=event.at;}
-    else{s.status=event.status;s.endedAt=event.at;s.durationMs=event.durationMs;}
+    else{s.status=event.status;s.endedAt=event.at;s.durationMs=event.durationMs;if(isSafeStepFailure(event.failureDetail))s.failureDetail=event.failureDetail;}
   }
   private close(c:ProgressCase,status:TerminalStatus,at:string){
     c.status=status;c.endedAt=at;

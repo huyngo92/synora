@@ -1,8 +1,8 @@
 {
   "name": "@synora-test/db",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SQL suite runner and local database testing Studio",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -19,7 +19,9 @@
     "docs",
     "README.md",
     "studio",
-    "mcp"
+    "mcp",
+    "LICENSE",
+    "NOTICE"
   ],
   "scripts": {
     "test": "node --test tests/*.test.js",
@@ -27,8 +29,8 @@
     "studio": "node studio/index.js"
   },
   "dependencies": {
-    "@synora-test/core": "1.0.0",
-    "@synora-test/studio": "1.0.0",
+    "@synora-test/core": "1.0.1",
+    "@synora-test/studio": "1.0.1",
     "csv-parser": "^3.0.0",
     "exceljs": "^4.4.0",
     "express": "^4.21.2",

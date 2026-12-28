@@ -1,6 +1,6 @@
 {
   "name": "@synora-test/web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "YAML-first Playwright web automation, recorder and local Studio",
   "main": "src/index.js",
   "bin": {
@@ -15,7 +15,9 @@
     "README.md",
     "THIRD_PARTY_NOTICES.md",
     "studio",
-    "mcp"
+    "mcp",
+    "LICENSE",
+    "NOTICE"
   ],
   "scripts": {
     "studio": "node studio/index.js",
@@ -31,13 +33,13 @@
     "qa"
   ],
   "author": "huyngo92",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@synora-test/core": "1.0.0",
-    "@synora-test/studio": "1.0.0",
+    "@synora-test/core": "1.0.1",
+    "@synora-test/studio": "1.0.1",
     "allure": "3.34.1",
     "exceljs": "^4.4.0",
     "express": "^4.21.2"

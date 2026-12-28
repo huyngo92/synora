@@ -14,7 +14,7 @@ const files=rows.map(r=>{
   return f;
 });
 const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-install-'));
-const run=(cmd,args)=>{const p=spawnSync(cmd,args,{cwd:dir,stdio:'inherit',timeout:180000});if(p.status!==0)throw Error('Clean consumer smoke failed: '+cmd);};
+const run=(cmd,args,env=process.env)=>{const p=spawnSync(cmd,args,{cwd:dir,stdio:'inherit',timeout:180000,env});if(p.status!==0)throw Error('Clean consumer smoke failed: '+cmd);};
 try{
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
   run('npm',['install','--ignore-scripts',process.argv.includes('--offline')?'--offline':'--prefer-offline','--no-audit','--no-fund',...files]);
@@ -29,7 +29,7 @@ try{
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomBytes,createHash} from 'node:crypto';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import net from 'node:net';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -82,28 +82,111 @@ try {
  assert.equal(JSON.parse(result.content[0].text).mode,'full-access');
  console.log('Installed Full Access MCP: five native run providers registered (no suite executed).');
 }finally{await full.close()}
-const starter=path.join(process.cwd(),'starter-workspaces');fs.mkdirSync(starter);
-const socket=net.createServer();
-await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',resolve)});
-const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
-const {SYNORA_AI_FULL_POLICY,...cleanEnv}=process.env;
-const child=spawn(process.execPath,['node_modules/@synora-test/web/studio/index.js','--port',String(port)],{env:{...cleanEnv,SYNORA_STUDIO_WORKSPACE_ROOT:starter},stdio:'pipe'});
-let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);
-try {
- let identity;
- for(let i=0;i<100;i++){
-   if(child.exitCode!==null)break;
-   try{const r=await fetch('http://127.0.0.1:'+port+'/api/ai/identity',{signal:AbortSignal.timeout(700)});if(r.ok){identity=await r.json();break}}catch{}
-   await new Promise(r=>setTimeout(r,150));
+const starter=path.join(process.cwd(),'starter-workspaces');fs.mkdirSync(starter,{mode:0o700});
+const engines=['api','web','db','master','mobile'];
+const fixtures={
+ api:'automation/demo/bruno.json',
+ web:'flows/example.yml',
+ db:'synora.db.json',
+ master:'scenarios/demo.yml',
+ mobile:'configs/devices.local.yml'
+};
+const sockets=[];
+const ports=[];
+try{
+ for(const engine of engines){
+  const socket=net.createServer();sockets.push(socket);
+  await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',resolve);});
+  ports.push(socket.address().port);
  }
- assert.equal(identity?.engine,'web',logs);
- assert.equal(identity.projectFingerprint,createHash('sha256').update(path.join(starter,'web')).digest('hex'));
- assert.ok(fs.existsSync(path.join(starter,'web','flows','example.yml')));
- console.log('Installed Web Studio: no --project required, isolated starter workspace verified.');
+ assert.equal(new Set(ports).size,engines.length);
 }finally{
- if(child.exitCode===null){child.kill('SIGTERM');await new Promise(r=>child.once('exit',r));}
+ await Promise.all(sockets.filter(s=>s.listening).map(s=>new Promise(resolve=>s.close(resolve))));
+}
+const children=[];
+const ended=child=>child.exitCode!==null||child.signalCode!==null;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function stopOwned(child){
+ if(!child.pid)return;
+ // A detached Unix process group covers the owned Mobile launcher and its
+ // child server. Windows uses a PID-scoped tree termination, not a name match.
+ if(process.platform==='win32'){
+  if(!ended(child))spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',timeout:3000});
+ }else{
+  try{process.kill(-child.pid,'SIGTERM')}catch{}
+ }
+ if(!ended(child)){
+  await new Promise(resolve=>{
+   const done=()=>{clearTimeout(timer);child.removeListener('exit',done);resolve();};
+   const timer=setTimeout(done,3000);child.once('exit',done);
+   if(ended(child))done();
+  });
+ }
+ if(process.platform!=='win32'){
+  try{process.kill(-child.pid,'SIGKILL')}catch{}
+ }else if(!ended(child)){
+  try{child.kill('SIGKILL')}catch{}
+ }
+ if(!ended(child))await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(1000)]);
+}
+let stopping;
+function stopAll(){return stopping??=Promise.all(children.map(({child})=>stopOwned(child)));}
+const terminate=()=>{void stopAll().finally(()=>process.exit(143));};
+process.once('SIGTERM',terminate);
+process.once('SIGINT',terminate);
+async function inspect({engine,port,child,state}){
+ const origin='http://127.0.0.1:'+port,expected=createHash('sha256').update(path.join(starter,engine)).digest('hex');
+ const deadline=Date.now()+30000;
+ let identity;
+ while(Date.now()<deadline&&!ended(child)&&!state.error){
+  let response;
+  try{response=await fetch(origin+'/api/ai/identity',{redirect:'error',signal:AbortSignal.timeout(1000)});if(response.ok)identity=await response.json();}catch{}
+  if(identity){
+   // A port collision or wrong project must never count as a successful boot.
+   assert.ok(identity.engine===engine&&identity.projectFingerprint===expected,engine+' identity mismatch');
+   break;
+  }
+  await sleep(150);
+ }
+ assert.ok(identity,engine+' installed Studio did not boot (exit '+String(child.exitCode)+')');
+ assert.ok(fs.existsSync(path.join(starter,engine,fixtures[engine])),engine+' isolated starter missing');
+ const page=await fetch(origin+'/',{redirect:'error',signal:AbortSignal.timeout(5000)});
+ assert.equal(page.status,200,engine+' HTML status');
+ assert.ok(/Synora/i.test(await page.text()),engine+' HTML branding missing');
+ const css=await fetch(origin+'/synora-ui/synora-legacy.css',{redirect:'error',signal:AbortSignal.timeout(5000)});
+ assert.equal(css.status,200,engine+' shared CSS status');
+ await css.arrayBuffer();
+ if(engine==='master'||engine==='mobile'){
+  const health=await fetch(origin+'/health',{redirect:'error',signal:AbortSignal.timeout(5000)});
+  assert.ok(health.ok&&(await health.json()).ok===true,engine+' health failed');
+ }
+ console.log('Installed '+engine+' Studio: isolated starter identity and HTML/CSS verified.');
+}
+try {
+ for(const [i,engine] of engines.entries()){
+  const port=ports[i],state={error:false};
+  const child=spawn(process.execPath,['node_modules/@synora-test/'+engine+'/studio/index.js','--port',String(port)],{
+   env:{...process.env,SYNORA_STUDIO_WORKSPACE_ROOT:starter},stdio:'ignore',detached:process.platform!=='win32'
+  });
+  child.once('error',()=>{state.error=true;});
+  children.push({engine,port,child,state});
+ }
+ const outcomes=await Promise.allSettled(children.map(inspect));
+ const rejected=outcomes.filter(r=>r.status==='rejected');
+ if(rejected.length)throw Error('Installed Studio startup verification failed: '+rejected.map(r=>r.reason?.message||'unknown error').join('; '));
+ console.log('Installed Studios: five real entrypoints, isolated loopback workspaces; no suite executed.');
+}finally{
+ await stopAll();
+ process.removeListener('SIGTERM',terminate);
+ process.removeListener('SIGINT',terminate);
 }
 `);
-  run(process.execPath,[smoke]);
+  // Only platform/bootstrap environment variables reach synthetic smoke processes.
+  // No CRM/Studio policy, DB credentials, default browser profile or user HOME.
+  const smokeEnv=Object.fromEntries(Object.entries(process.env).filter(([key])=>/^(?:PATH|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|PROCESSOR_ARCHITECTURE|OS|LANG|LC_ALL|TZ)$/i.test(key)));
+  const home=path.join(dir,'isolated-home'),temp=path.join(home,'tmp');fs.mkdirSync(temp,{recursive:true,mode:0o700});
+  for(const folder of ['appdata','localappdata'])fs.mkdirSync(path.join(home,folder),{mode:0o700});
+  Object.assign(smokeEnv,{HOME:home,USERPROFILE:home,APPDATA:path.join(home,'appdata'),LOCALAPPDATA:path.join(home,'localappdata'),TMPDIR:temp,TMP:temp,TEMP:temp,NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'});
+  run(process.execPath,[smoke],smokeEnv);
   console.log('Clean consumer install: all eight tarballs verified.');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

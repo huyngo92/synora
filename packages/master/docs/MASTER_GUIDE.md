@@ -190,7 +190,7 @@ Tool inputs are specific to each adapter:
 | `wait` | `seconds` | Wait for a bounded workflow interval. |
 | `set` | `vars` | Assign synthetic values or resolved context. |
 
-Tool-specific target identifiers must match the child Studio discovery list. Before connecting a workflow, verify each target with the child tool's own UI. A Master orchestration job is not the same as a child test case; inspect both reports to understand failures.
+Tool-specific target identifiers must match the child Studio discovery list. Exact legacy API identifiers may be resolved from child discovery alias metadata, if unambiguous. The canonical child ID is always used for dispatch. Plan rejects raw API response payloads, raw DB row extraction and DB runtime variable overrides before executing any step; configure declared child datasets or use normalized API status/method outputs. Before connecting a workflow, verify each target with the child tool's own UI. A Master orchestration job is not the same as a child test case; inspect both reports to understand failures.
 
 ## 5. Studio, selection and parallel runs
 

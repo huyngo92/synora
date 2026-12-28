@@ -13,6 +13,9 @@ export interface DriverFacade {
   readonly platform:Platform;
   readonly appId:string;
   readonly sessionTag?:string;
+  /** An owned custom driver may rotate its session while the runner keeps the lease.
+   * Report only active/inactive state and the sanitized session tag. */
+  setSessionObserver?(observer:(active:boolean,tag?:string)=>void):void;
   find(selector:string):Promise<ElementHandle[]>;
   input(text:string):Promise<void>;
   focusElement?(element:ElementHandle):Promise<void>;

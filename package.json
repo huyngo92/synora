@@ -1,8 +1,8 @@
 {
   "name": "synora-workspace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -24,7 +24,9 @@
     "test:mcp": "node --test packages/mcp/tests/*.test.mjs",
     "check:source": "python3 scripts/scan-source.py",
     "check:install": "node scripts/verify-install.cjs",
-    "studio": "node scripts/studio-all.cjs"
+    "studio": "node scripts/studio-all.cjs",
+    "release:version": "node scripts/prepare-version.cjs",
+    "test:release-version": "node --test tests/release-version.test.cjs"
   },
   "devDependencies": {
     "typescript": "^5.4.5"

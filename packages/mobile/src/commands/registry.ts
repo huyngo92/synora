@@ -3,6 +3,7 @@ import { DataContext } from '../data/resolve';
 import { DriverFacade, ElementHandle } from '../session/driver';
 import { concreteStrategies } from '../selectors/resolve';
 import { AssertionFailure,check,delay } from '../engine/errors';
+import {safeStepNotice} from '../engine/step-diagnostics';
 export interface SuiteSessionContext {authProfile:string;credentialSubmitted:boolean;usernameSubmitted?:boolean;established:boolean;}
 export interface CommandContext {
   suiteSession?:SuiteSessionContext;
@@ -21,6 +22,7 @@ export function registerHelper(name:string,helper:Helper,validate?:(params:Vars,
   if(validate)validators[name]=validate;
 }
 export function hasHelper(name:string){return Object.hasOwn(helpers,name);}
+export function hasRegisteredHelpers(){return Object.keys(helpers).length>0;}
 export function validateHelper(name:string,params:Vars,checkSelector?:HelperSelectorCheck){
   if(!hasHelper(name))throw new Error('Unknown registered helper');
   validators[name]?.(params,checkSelector);
@@ -96,7 +98,7 @@ export async function execute(c:CommandContext,s:Step){
   else if('takeScreenshot' in s)await c.evidence(s.takeScreenshot);
   else if('runScript' in s){
     validateHelper(s.runScript.name,s.runScript.params);
-    await helpers[s.runScript.name]({...c,notice:undefined,evidence:async()=>{}},s.runScript.params);
+    await helpers[s.runScript.name]({...c,notice:message=>{const safe=safeStepNotice(message);if(safe)c.notice?.(safe);},evidence:async()=>{}},s.runScript.params);
   }
   else throw new Error('Nested flow must be handled by engine');
   check(c.signal,c.deadline);

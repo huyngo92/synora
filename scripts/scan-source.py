@@ -16,7 +16,7 @@ if staged:
   paths=subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().split('\0')
 else:
   paths=[]
-  for name in ['README.md','package.json','package-lock.json','.gitignore','.github','packages','scripts','docs','tests']:
+  for name in ['README.md','LICENSE','NOTICE','package.json','package-lock.json','.gitignore','.github','packages','scripts','docs','tests']:
     p=root/name
     if p.is_file():paths.append(name)
     elif p.is_dir():

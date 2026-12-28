@@ -52,10 +52,17 @@ type Adapter = (ctx: ToolExecContext) => Promise<ToolExecResult>;
 
 function str(v: unknown, def = ''): string { return v === undefined || v === null ? def : String(v); }
 
-function matchItem<T extends { id: string; name?: string; relativePath?: string }>(items: T[], key: string, kind: string): T {
+type DiscoveryItem = { id: string; name?: string; relativePath?: string; legacyId?: string; legacyRelativePath?: string };
+
+function matchItem<T extends DiscoveryItem>(items: T[], key: string, kind: string): T {
+  if (!Array.isArray(items)) throw new Error("Tool discovery unavailable");
   const k = key.toLowerCase();
-  const exact = items.find(i => i.id === key || i.relativePath === key || i.id.toLowerCase() === k);
-  if (exact) return exact;
+  // Child discovery may publish exact legacy aliases; always dispatch the canonical
+  // id, rejecting ambiguous aliases rather than letting them select a different run.
+  const exact = items.filter(i => i.id === key || i.relativePath === key ||
+    i.legacyId === key || i.legacyRelativePath === key || i.id.toLowerCase() === k);
+  if (exact.length > 1) throw new Error("Ambiguous " + kind + " identifier");
+  if (exact.length === 1) return exact[0];
   const byName = items.filter(i => (i.name ?? '').toLowerCase() === k);
   if (byName.length === 1) return byName[0];
   const contains = items.filter(i => i.id.toLowerCase().includes(k) || (i.relativePath ?? '').toLowerCase().includes(k));
@@ -146,7 +153,7 @@ const apiAdapter: Adapter = async (ctx) => {
   const key = str(w.collection ?? w.collectionId);
   if (!key) throw new Error('api: thiếu with.collection');
   const base = toolBaseUrl('api');
-  const cols = (await httpJson<Array<{ id: string; name: string; relativePath: string; environments?: string[] }>>('GET', `${base}/api/collections`)).data;
+  const cols = (await httpJson<Array<DiscoveryItem & { environments?: string[] }>>('GET', `${base}/api/collections`)).data;
   const col = matchItem(cols, key, 'collection');
   const envName = str(w.env ?? w.environment, col.environments?.[0] ?? '');
   if (col.environments?.length && !col.environments.includes(envName)) {

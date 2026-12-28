@@ -124,3 +124,11 @@ test('queued Mobile Full Access job is cancelled before native execution when op
    assert.notEqual((await f.raw('GET','/api/ai/full/run/'+first.runId+'/status')).status,200);
  }finally{release();}
 });
+
+// Keep this last so existing generic Full Access fixture tests execute without helper state.
+test('a Studio with registered project helpers denies Full Access before queuing any action',async t=>{
+ const {registerHelper}=require('../dist/src/commands/registry');let actions=0;registerHelper('sample.privateHelper',async()=>{actions++;});
+ const f=await withStudio(t);
+ const response=await f.raw('POST','/api/ai/full/run',{flow:'demo.yml',device:'demo-android',env:'synthetic'});
+ assert.equal(response.status,403);assert.equal(actions,0);assert.equal(f.observed.length,0);
+});

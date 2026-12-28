@@ -22,6 +22,9 @@ test('helper denied without explicit plugin; accepts reviewed plugin; denies tra
  assert.notEqual(cli('validate','helper.yml').status,0);
  const good=cli('validate','helper.yml','--plugin','helpers/example.cjs');assert.equal(good.status,0,good.stderr);
  assert.notEqual(cli('validate','helper.yml','--plugin','../example.cjs').status,0);
+ // Plugin side effects cannot run in a non-human command, let alone replay.
+ file('helpers/side-effect.cjs', 'require(\'node:fs\').writeFileSync(\'unexpected-plugin-side-effect\',\'bad\');module.exports=()=>{};');
+ const forbidden=cli('help','--plugin','helpers/side-effect.cjs');assert.notEqual(forbidden.status,0);assert.equal(fs.existsSync(path.join(project,'unexpected-plugin-side-effect')),false);
 });
 test('synthetic fake driver run writes HTML and Allure results; can generate report',async()=>{
  const {runFlow}=require('../dist/src/engine/run');

@@ -8,7 +8,10 @@ const {mountStudio,renderPdf}=require('@synora-test/studio');
 const allure=require('@synora-test/core/allure');
 const M=require('./model'),R=require('./report');
 const ID=/^[a-f0-9-]{36}$/;
-function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5}={}){
+// An optional Excel adapter is a trusted, programmatic local host extension. It receives
+// the normalized report only, never a raw Bruno report or secret environment values.
+function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,reportAdapter}={}){
+  if(reportAdapter!==undefined&&typeof reportAdapter?.excel!=='function')throw Error('Invalid local report adapter');
   project=fs.realpathSync(project);M.safe(project,project,'dir');
   const brand=readBranding(project);if(brand.footer==='Synora Web Studio')brand.footer='Synora API Studio';
   const results=path.join(project,'test-results');if(!fs.existsSync(results))fs.mkdirSync(results,{mode:0o700});
@@ -40,7 +43,22 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5}=
         
         atomic(file(s.id,'json'),JSON.stringify(data));s.reportJsonPath='/reports/'+s.id+'.json';
         atomic(file(s.id,'html'),R.html(data,brand));s.reportHtmlPath='/reports/'+s.id+'.html';s.reportPdfPath='/api/run/'+s.id+'/pdf';
-        const xlsx=file(s.id,'xlsx');try{await R.excel(xlsx,data);s.reportExcelPath='/reports/'+s.id+'.xlsx'}catch{append(e,'Excel report unavailable')}
+        const xlsx=file(s.id,'xlsx');try{
+          let custom=false;
+          if(reportAdapter){
+            const staging=path.join(results,'.excel-'+crypto.randomUUID()+'.xlsx');
+            try{
+              await reportAdapter.excel(staging,structuredClone(data),{
+                owner:e.source?.owner?.slice()||[],startedAt:s.startedAt,endedAt:new Date().toISOString(),evidence:s.id+'.html'
+              });
+              if(fs.statSync(M.safe(results,staging)).size===0)throw Error('Empty workbook');
+              fs.chmodSync(staging,0o600);fs.renameSync(staging,xlsx);custom=true;
+            }catch{append(e,'Custom Excel report unavailable; using standard format')}
+            finally{try{fs.unlinkSync(staging)}catch{}}
+          }
+          if(!custom)await R.excel(xlsx,data);
+          s.reportExcelPath='/reports/'+s.id+'.xlsx';
+        }catch{append(e,'Excel report unavailable')}
         if(allure.writeAllure(results,s.id,'api',R.cases(data,s),{label:'API collection',runner:'Bruno',environment:s.environment||'Default'}))s.allureReportPath='/reports/allure/'+s.id+'/allure.html';
         append(e,'Results: '+summary.passCount+' passed, '+summary.failCount+' failed, '+summary.errorCount+' errors');s.status=s.cancelled?'error':outcome;
       }catch{append(e,'Report generation failed');s.status='error'}finally{if(rawDir)fs.rmSync(rawDir,{recursive:true,force:true});finish(e)}
@@ -51,7 +69,7 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5}=
     let temp,raw;try{
       const c=M.listCollections(project).find(x=>x.id===s.collectionId);if(!c)throw Error('Unavailable');
       temp=fs.mkdtempSync(path.join(results,'.bruno-'));raw=path.join(temp,'report.json');
-      const args=M.argsFor(project,c,e.config,raw);e.source={dir:c.dir,review:allure.reviewedTitle};
+      const args=M.argsFor(project,c,e.config,raw);e.source={dir:c.dir,review:allure.reviewedTitle,owner:c.owner};
       const childEnv={...process.env};delete childEnv.NODE_TLS_REJECT_UNAUTHORIZED;delete childEnv.SYNORA_AI_FULL_POLICY;
       e.process=spawn(brunoExecutable,args,{cwd:c.dir,env:childEnv,stdio:['ignore','pipe','pipe'],shell:false});e.config=null;
       let completed=false,timer;const close=code=>{if(completed)return;completed=true;clearTimeout(timer);void complete(e,code,temp,raw)};

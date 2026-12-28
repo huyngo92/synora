@@ -38,4 +38,8 @@ Add AI-assisted authoring via `@synora-test/mcp`. Local MCP is read-only by defa
 
 [Project structure](docs/structure.md) · [Configuration](docs/configuration.md) · [Studio launch](docs/studios.md) · [GitHub/npm release](docs/release.md)
 
-Keep credentials, environments and organization-specific data in your own test project. Local release candidates until published. Framework-owned code: no public license grant; third-party licenses and notices remain intact.
+Keep credentials, environments and organization-specific data in your own test project. Local release candidates until published.
+
+## License
+
+Framework-owned code is licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) and the bundled components’ original license files and third-party notices.

@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const YAML=require('yaml');
 const {splitSQL,canRead,timeout}=require('../src/engine.js');
+const {binding}=require('../src/project.js');
 const MAX_BYTES=1024*1024;
 const schema=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
 const string={type:'string',minLength:1,maxLength:200};
@@ -70,6 +71,12 @@ function validateSuite(root,rel,content){
   if(s.data!==undefined){
    if(typeof s.data!=='string'||!s.data.startsWith('scripts/')||!s.data.split('/').every(p=>/^[-A-Za-z0-9_][-.A-Za-z0-9_]*$/.test(p))||!/\.(json|csv)$/i.test(s.data))throw Error('Invalid dataset path');
    if(!fs.existsSync(safeFile(root,s.data)))throw Error('Referenced dataset is missing');
+  }
+  if(s.binding!==undefined){
+   binding(s.binding);
+   if(!/\.sql$/i.test(rel))throw Error('Binding requires an SQL script');
+   const paired=['json','csv'].some(ext=>fs.existsSync(safeFile(root,rel.replace(/\.sql$/i,'.data.'+ext))));
+   if(!s.data&&!paired)throw Error('Binding requires a declared or paired dataset');
   }
   if(!s.disabled)enabled++;
  }

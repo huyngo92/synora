@@ -12,4 +12,4 @@ npx synora-mobile studio --project . --port 7737
 
 [Setup and CLI](docs/usage.md) · [Architecture and features](docs/architecture.md) · [AI/MCP authoring](docs/mcp.md) · [Shared Synora packages](../../README.md)
 
-License: UNLICENSED. Bundled font notices are retained.
+License: Apache-2.0 for framework-owned code. Third-party licenses and font notices are retained.

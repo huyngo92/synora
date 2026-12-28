@@ -28,7 +28,10 @@ Options for run:
   --trace [on|retain-on-failure|off] Record Playwright trace (default: off)
   --screenshot [on|only-on-failure|off]  Take screenshots (default: only-on-failure)
   --output-dir <dir>                 Directory for results (default: test-results)
-  --no-report                        Skip HTML/JSON report generation
+  --no-report                        Skip default HTML report
+  --custom-report                    Also write report.html and report.json
+  --report-dir <dir>                 Default HTML report directory
+  --live                             Stream live Chromium frames to a Studio
 
 Options for suite:
   Same flags as run — they override values defined in suite.yaml config

@@ -76,10 +76,11 @@ const MobileRunProgress=(()=>{
     const valid=at=>typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(at)&&Number.isFinite(Date.parse(at));
     const rows=[];
     if(valid(s.startedAt))rows.push(renderer.row({at:s.startedAt,level:'STEP',message:'Bắt đầu step '+num(s.index)}));
+    for(const n of list(s.notices).slice(-48))if(valid(n?.at)&&typeof n?.message==='string')rows.push(renderer.row({at:n.at,level:/timed out|unavailable|required;|no code sent/.test(n.message)?'WARN':'INFO',message:safeText(n.message)}));
     if(terminal.has(s.status)&&valid(s.endedAt)){
       const level=({passed:'PASS',failed:'FAIL',error:'ERR',cancelled:'WARN','not-run':'WARN'})[s.status];
       const recordedDuration=Number.isFinite(s.durationMs)&&s.durationMs>=0?' · '+duration(s):'';
-      rows.push(renderer.row({at:s.endedAt,level,message:label(s.status)+recordedDuration}));
+      rows.push(renderer.row({at:s.endedAt,level,message:label(s.status)+recordedDuration+(s.failureDetail?' · '+safeText(s.failureDetail):'')}));
     }
     return rows;
   }
@@ -97,7 +98,7 @@ const MobileRunProgress=(()=>{
     expected.append(el('span','mp-kicker','Manual expected'),expectedNote);observed.append(el('span','mp-kicker','Actual · runner status'),actualNote);evidence.append(el('span','mp-kicker','Evidence'),evidenceNote);compare.append(expected,observed,evidence);
     stepBox.append(stepHd,desc,command,manualNote,compare,stepsMeter.node);focus.append(stepBox);
     const details=el('details','mp-steps'),summary=el('summary',null,'Pipeline · từng bước'),stepsList=el('div','mp-steps-list'),pipelineToolbar=el('div','mp-pipeline-toolbar'),toggleAll=el('button','btn ghost btn-sm','Mở tất cả'),pipelineId='mp-pipeline-'+(++pipelineSequence);
-    toggleAll.type='button';stepsList.id=pipelineId;toggleAll.setAttribute('aria-controls',pipelineId);pipelineToolbar.append(el('span','mp-pipeline-hint','Log theo step chỉ có khi runner cung cấp mapping.'),toggleAll);details.append(summary,pipelineToolbar,stepsList);
+    toggleAll.type='button';stepsList.id=pipelineId;toggleAll.setAttribute('aria-controls',pipelineId);pipelineToolbar.append(el('span','mp-pipeline-hint','Runner log đã lọc theo từng step · không phải Appium raw.'),toggleAll);details.append(summary,pipelineToolbar,stepsList);
     const tree=el('section','mp-tree'),treeHead=el('h3','panel-title','Manual → variant'),treeRows=el('div','mp-tree-list');tree.append(treeHead,treeRows);
     const focusStack=el('div','mp-focus-stack');focusStack.append(focus);card.append(hd,cases.node,details,focusStack,tree);let stepKey='',lastCaseKey='',treeKey='',chosen='',chosenStep='',lastDevice,filter='all',order=false;
     const folded=new Set(),disclosure=new Map();
@@ -149,10 +150,10 @@ const MobileRunProgress=(()=>{
       const manualText=current?.manualAction?((list(current.manualSteps).length?'Manual '+current.manualSteps.join(', '):'Automation-only')+' · '+safeText(current.manualAction)):'';
       text(manualNote,manualText);manualNote.hidden=!manualText;
       text(expectedNote,current?.manualExpected?'Expected: '+safeText(current.manualExpected):'Chưa có expected được map vào step này.');
-      text(actualNote,current?'Runner: '+label(current.status)+(duration(current)!=='—'?' · '+duration(current):'')+'. Giá trị quan sát không có trong snapshot.':'Chưa có kết quả step.');
+      text(actualNote,current?'Runner: '+label(current.status)+(duration(current)!=='—'?' · '+duration(current):'')+(current.failureDetail?' · '+safeText(current.failureDetail):'. Giá trị quan sát không có trong snapshot.'):'Chưa có kết quả step.');
       text(evidenceNote,'Snapshot không cung cấp evidence theo step. Mở Evidence / Report để xem artifact đã lưu.');
       stepsMeter.update(list(c.steps).filter(s=>terminal.has(s?.status)).length,num(c.stepTotal||total));
-      const steps=list(c.steps),fingerprint=JSON.stringify([key,chosenStep,current?.id,steps.map(s=>[s.id,s.index,s.total,s.command,s.description,s.selectorRef,s.helper,s.manualSteps,s.manualAction,s.manualExpected,s.status,s.durationMs,s.startedAt,s.endedAt]),[...disclosure]]);
+      const steps=list(c.steps),fingerprint=JSON.stringify([key,chosenStep,current?.id,steps.map(s=>[s.id,s.index,s.total,s.command,s.description,s.selectorRef,s.helper,s.manualSteps,s.manualAction,s.manualExpected,s.status,s.durationMs,s.startedAt,s.endedAt,s.notices,s.failureDetail]),[...disclosure]]);
       if(stepKey!==fingerprint){
         stepKey=fingerprint;
         const focused=stepsList.contains(document.activeElement)?document.activeElement.dataset.focusKey:null;
@@ -171,10 +172,10 @@ const MobileRunProgress=(()=>{
             if(s.manualExpected)inline.append(el('p','mp-step-detail','Expected: '+safeText(s.manualExpected)));
             const rows=lifecycleRows(s),consoleBox=el('section','mp-pipeline-console legacy-log-console'),toolbar=el('div','mp-pipeline-log-toolbar'),full=el('button','mp-pipeline-output','Mở Console tổng');
             full.type='button';full.dataset.focusKey='output:'+i;full.onclick=openConsole;
-            toolbar.append(el('span',null,'Step lifecycle · '+rows.length+' sự kiện'),full);
+            toolbar.append(el('span',null,(list(s.notices).length||s.failureDetail?'Runner step · ':'Step lifecycle · ')+rows.length+' sự kiện'),full);
             consoleBox.append(toolbar,...rows);
             if(!rows.length)consoleBox.append(el('p','mp-pipeline-unavailable','Snapshot không ghi thời điểm lifecycle.'));
-            consoleBox.append(el('p','mp-pipeline-unavailable','Runner chưa cung cấp log riêng cho step/device này. Đây là trạng thái lifecycle, không phải log Appium/Output.'));
+            consoleBox.append(el('p','mp-pipeline-unavailable',list(s.notices).length||s.failureDetail?'Thông tin từng step do Runner ghi nhận và lọc; không phải log Appium thô.':'Runner chưa cung cấp log riêng cho step/device này. Đây là trạng thái lifecycle, không phải log Appium/Output.'));
             inline.append(consoleBox);
           }
           block.append(row,inline);return block;

@@ -456,6 +456,29 @@ function generateHtmlReport(results, outputPath, info = {}) {
   fs.writeFileSync(outputPath, html, 'utf8');
 }
 
+// Structured step metadata is the stable consumer contract; HTML remains the
+// detailed local evidence. Never export preview/locator/input/error/screenshot
+// fields in a step (these may contain credentials or application data).
+const REPORT_COMMANDS = new Set([
+  'openLink', 'tapOn', 'doubleTapOn', 'inputText', 'pressKey', 'clearText',
+  'scroll', 'waitForVisible', 'waitForHidden', 'assertVisible', 'assertNotVisible',
+  'assertText', 'assertTitle', 'assertUrl', 'assertScreenshot', 'selectOption',
+  'check', 'uncheck', 'hover', 'setInputFiles', 'wait', 'waitForLoadState',
+  'runIf', 'loop', 'api', 'call', 'capture'
+]);
+function reportSteps(steps) {
+  if (!Array.isArray(steps)) return undefined;
+  return steps.slice(0, 1000).map((raw, position) => {
+    const step = raw && typeof raw === 'object' ? raw : {};
+    return {
+      index: Number.isSafeInteger(step.index) && step.index > 0 ? step.index : position + 1,
+      ...(REPORT_COMMANDS.has(step.cmd) ? {cmd: step.cmd} : {}),
+      status: ['pass', 'fail', 'skip'].includes(step.status) ? step.status : 'unknown',
+      ...(typeof step.durationMs === 'number' && Number.isFinite(step.durationMs) && step.durationMs >= 0 ? {durationMs: step.durationMs} : {})
+    };
+  });
+}
+
 function generateJsonReport(results, outputPath) {
   const total = results.length;
   const passed = results.filter(r => r.passed).length;
@@ -467,6 +490,7 @@ function generateJsonReport(results, outputPath) {
     },
     results: results.map(r => {
       const out = { name: r.name, passed: r.passed, duration: r.duration ?? null };
+      if (Array.isArray(r.steps)) out.steps = reportSteps(r.steps);
       if (r.error) out.error = r.error;
       if (r.screenshot) out.screenshot = path.relative(path.dirname(outputPath), r.screenshot);
       if (r.traceFile) out.traceFile = path.relative(path.dirname(outputPath), r.traceFile);
@@ -534,6 +558,7 @@ function generateGroupedJsonReport(suiteName, groups, outputPath) {
       },
       results: (g.results || []).map(r => {
         const out = { name: r.name, passed: r.passed, duration: r.duration ?? null };
+      if (Array.isArray(r.steps)) out.steps = reportSteps(r.steps);
         if (r.error) out.error = r.error;
         if (r.screenshot) out.screenshot = path.relative(path.dirname(outputPath), r.screenshot);
         if (r.traceFile) out.traceFile = path.relative(path.dirname(outputPath), r.traceFile);

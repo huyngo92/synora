@@ -139,6 +139,24 @@ export function buildPlan(
       disabledReason = `tool ${step.tool} đang tắt (${t.source})`;
     }
 
+    // Child result contracts deliberately omit raw response bodies and DB rows.
+    // Detect incompatible outputs before any earlier step can mutate a target.
+    if (enabled && step) {
+      if (step.tool === "database" && step.with?.vars !== undefined &&
+          (typeof step.with.vars !== "object" || step.with.vars === null ||
+           Array.isArray(step.with.vars) || Object.keys(step.with.vars).length > 0)) {
+        errors.push("Database runtime variable overrides are unsupported; declare a dataset in the child project");
+      }
+      for (const output of Object.values(step.outputs ?? {})) {
+        if (typeof output === "string" || !output || typeof output !== "object") continue;
+        const from = output.from ?? (output.regex ? "log" : step.tool === "api" ? "response" : step.tool === "database" ? "rows" : "log");
+        if (from === "rows") errors.push("Raw database row extraction is unsupported by the standalone child result contract");
+        if (from === "response" && !["status", "response.status", "request.method"].includes(output.path ?? "data")) {
+          errors.push("Raw API response extraction is unsupported; use normalized status or request method");
+        }
+      }
+    }
+
     const refs = collectRefs([step?.with ?? {}, step?.when ?? '']);
     const inputs: PlanStep['inputs'] = [];
     for (const ref of refs) {

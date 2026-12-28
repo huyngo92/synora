@@ -155,3 +155,9 @@ MCP is a separate authoring path: MCP client ➜ shared gateway ➜ API adapter 
 - **Run failed in setup:** inspect collection script and CLI compatibility locally. Do not expose raw request data when filing issues.
 - **PDF unavailable:** install local Chrome or Playwright browser and retry; HTML print works without the PDF endpoint.
 - **Allure unavailable:** check pinned local dependencies; the original HTML/Excel report remains available.
+
+### Migrating an existing local project
+
+Environment names are unique even when several formats share a basename. Format precedence is JSON, YML, YAML, then BRU; this preserves the established selection order of earlier runners. The API continues to return a canonical project-relative collection ID; collections under automation/ also expose legacyId and legacyRelativePath aliases for callers migrating older suite references. Resolve aliases to the canonical ID before starting a run. Do not accept ambiguous aliases.
+
+Local hosts using the programmatic makeServer entry point may supply a trusted reportAdapter with an async excel(outputPath, normalizedData, context) callback to generate a project-specific workbook. It receives the sanitized normalized report and limited timing, owner and evidence filename metadata only; no request payload or environment secret is passed. If it fails, the standard Excel report is generated. Keep the adapter in the consumer project rather than importing business branding or data into the package.

@@ -100,7 +100,7 @@ async function run(argv) {
 
     const runner = new YamlRunner({
       timeout: opts.timeout,
-      stepScreenshotDir: path.join(outputDir, 'screenshots', slug),
+      stepScreenshotDir: opts.screenshot === 'off' ? undefined : path.join(outputDir, 'screenshots', slug),
     });
     const startTime = Date.now();
     let passed = false;

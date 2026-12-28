@@ -1,6 +1,6 @@
 {
   "name": "@synora-test/mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "description": "Mobile automation and local device studio",
   "main": "dist/src/cli.js",
@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "@synora-test/core": "1.0.0",
-    "@synora-test/studio": "1.0.0",
+    "@synora-test/core": "1.0.1",
+    "@synora-test/studio": "1.0.1",
     "allure": "3.34.1",
     "express": "^4.21.2",
     "playwright": "1.58.2",
@@ -31,7 +31,7 @@
     "ts-node": "^10.9.2",
     "typescript": "^5.4.5"
   },
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "bin": {
     "synora-mobile": "bin/synora-mobile.js"
   },
@@ -43,7 +43,10 @@
     "README.md",
     "docs",
     "studio",
-    "mcp"
+    "mcp",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "publishConfig": {
     "access": "public"

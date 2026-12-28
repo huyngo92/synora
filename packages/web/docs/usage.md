@@ -1088,3 +1088,7 @@ synora-web suite suites/smoke.yaml --headed --slow 300
 BASE_URL=https://example.com synora-web suite suites/smoke.yaml
 ```
 
+
+## Machine-readable report contract
+
+For runs with `--custom-report` and for suites, `report.json` includes per-flow `steps` metadata (index, known command, status, durationMs) when results provide steps. This additive contract contains no step preview, argument, locator, error message, screenshot or trace reference. Detailed native local HTML and per-flow report fields remain available. `--screenshot off` suppresses automatic failure screenshots, including step failures. Explicit screenshot commands and other evidence should be controlled separately in the flow.

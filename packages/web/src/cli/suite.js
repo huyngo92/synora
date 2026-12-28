@@ -269,7 +269,7 @@ async function _runFlow(file, browser, config, outputDir, initialVars = {}, shar
   const runner = new YamlRunner({
     timeout: Number(config.timeout) || 30000,
     initialVars,
-    stepScreenshotDir: path.join(outputDir, 'screenshots', slug),
+    stepScreenshotDir: config.screenshot === 'off' ? undefined : path.join(outputDir, 'screenshots', slug),
   });
   const startTime = Date.now();
   let passed = false;

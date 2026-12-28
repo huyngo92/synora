@@ -34,6 +34,8 @@ import {RecorderSession} from '../../src/recorder/session';
 import {isPublicFlowId,isPublicFlowPathPart,readFlowSource} from './flow-source';
 import {updateSuiteOwners} from './suite-owner';
 import {suiteOwners,suiteOwnerList} from '../../src/schema/model';
+import {hasRegisteredHelpers} from '../../src/commands/registry';
+import {projectPluginLoaded} from '../../src/commands/plugin';
 const masterDataSchema=z.object({SYNTHETIC_FIXTURE_ID:z.string().regex(/^fixture-[A-Za-z0-9]{1,32}$/)}).strict();
 const input=z.object({flow:z.string().optional(),suite:z.string().optional(),device:z.string().optional(),devices:z.array(z.string().min(1).max(200)).min(1).max(64).optional(),env:selectionId.optional(),dataset:selectionId.optional(),data:vars.optional(),masterData:masterDataSchema.optional(),debug:z.boolean().default(false),caseEvidence:z.boolean().optional(),selectedCaseIds:selectedSuiteCaseIds.optional(),selectedUser:selectedUserId.optional()}).strict().refine(v=>Boolean(v.flow)!==Boolean(v.suite),'Specify exactly one flow or suite');
 // Full Access uses separately scoped native execution. Credentials/data/evidence
@@ -98,6 +100,9 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
     next();
   });
   app.use(express.json({limit:'512kb'}));
+  // Human-run private project code is an explicit local capability, never
+  // available through Full Access, even when a valid operator policy exists.
+  app.use('/api/ai/full',(_req,res,next)=>{if(projectPluginLoaded()||hasRegisteredHelpers()){res.status(403).json({error:'AI Full Access unavailable in a project-plugin Studio'});return;}next();});
   app.use('/api/ai/full',require('@synora-test/core/ai-full').createAiFullGuard({engine:'mobile',projectRoot:ROOT}));
   registerWirelessAdb(app);
   require('@synora-test/studio').mountStudio(app,{project:ROOT,toolLabel:'Mobile Studio',engineLabel:'Appium'});

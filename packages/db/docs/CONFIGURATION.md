@@ -59,4 +59,20 @@ npx synora-db studio --project . --port 7735
 
 Studio runs persist queue, status, logs and reports locally. Debug pauses between scripts. Data edits are limited to suite-declared files. Reports include counts, duration, status, and sanitized statement evidence, never raw SQL, row payloads, driver errors or credentials. PDF uses local browser support, with an offline Print/Save PDF fallback. Allure uses the pinned local dependency. No remote service, background network calls or default database configuration.
 
+### Explicit bind parameters and Oracle call budgets
+
+When a dataset is intended as driver bind parameters (instead of string interpolation), opt in per script. For PostgreSQL, declare parameter order explicitly rather than relying on object property order:
+
+```yaml
+scripts:
+  - path: scripts/lookup.sql
+    db: sample
+    binding:
+      mode: positional
+      order: [lookupId]
+    expectedRows: 1
+```
+
+The SQL uses `$1`; the JSON/CSV dataset must contain `lookupId`. For Oracle (`:lookupId`) or SQL Server (`@lookupId`), use `binding: {mode: named}` and ensure the dataset fields exactly match the named bind parameters. Binds are passed to the driver without interpolating values. Do not combine binding and `{{template}}` placeholders within a script. Data and binds are still excluded from reports. Oracle scripts may declare `-- @oracle-call-timeout-ms: 50000` with a script timeout at least 30 seconds longer (e.g. `-- @timeout-ms: 90000`). This controls the Oracle round-trip timeout; it is not a hard wall-clock suite timeout. Cancellation checks before commit; it does not create a guarantee of atomicity if multiple database transactions are already committing.
+
 Migration checklist: copy your approved suite and script files separately, configure explicit connection aliases, check the SQL dialect and template syntax, review database permissions, and run a safe non-production smoke suite before enabling seeded tests. Do not place consumer assets in npm packages.

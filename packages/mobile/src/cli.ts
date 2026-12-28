@@ -29,8 +29,11 @@ function target(input?:string,forceSuite=false){
 }
 function exit(status:string){return status==='passed'?0:status==='failed'?1:status==='cancelled'?130:2;}
 async function main(){
-  if(process.env.SYNORA_MOBILE_PLUGIN)loadProjectPlugin(process.env.SYNORA_MOBILE_PLUGIN);
   const {command,file,options}=parseArgs(process.argv.slice(2));
+  if(process.env.SYNORA_MOBILE_PLUGIN){
+    if(!['validate','run','suite','studio'].includes(command))throw new Error('Project plugins are available only for explicit human-run validation/execution and Studio');
+    loadProjectPlugin(process.env.SYNORA_MOBILE_PLUGIN);
+  }
   if(command==='help'){console.log('synora-mobile [--project <dir>] [--plugin <file.cjs>] doctor | device-gate <flow> --device <profile> --env <name> | validate <flow/suite> | run <flow> --device <profile> [--env <name>] | suite <suite> [--dataset <name>] [--case-evidence on|off] [--cases id1,id2] [--user user-id] | author-ai <file> --device <profile> --env synthetic --policy <reviewed.yml> --request <synthetic intent> [--planner stable|guided|semantic] | review-ai <file> | approve-ai <file> --digest <digest> | migrate-datasets | allure <runId> | studio | record | mcp');return 0;}
   if(command==='migrate-datasets'){if(file||Object.keys(options).length)throw new Error('Expected migrate-datasets without arguments');const result=migrateLegacyDatasets();console.log('Dataset migration: '+result.created+' environment files created, '+result.existing+' existing files kept; legacy catalog preserved.');return 0;}
   if(command==='allure'){if(!file||Object.keys(options).length)throw new Error('Expected allure <runId>');const {generateAllure}=await import('./reports/allure');try{console.log('Allure 3: '+await generateAllure(file,true));return 0;}catch{console.error('Allure 3 unavailable. Check local Node >=22.18.0 and workspace dependencies. Existing reports are unchanged.');return 2;}}
