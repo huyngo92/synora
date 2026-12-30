@@ -140,3 +140,30 @@ test('a post-plan concurrent change is preserved without any writes', t => {
   assert.throws(()=>applyPlan(plan), /failed during preflight/);
   assert.deepEqual(f.snapshot(),before);
 });
+
+test('source and npm release scans refuse runtime media and Allure results', t => {
+  const { spawnSync } = require('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'synora-evidence-release-'));
+  t.after(() => fs.rmSync(root, { recursive:true, force:true }));
+  const env = {...process.env, SYNORA_RELEASE_DENYLIST:JSON.stringify({patterns:['not_a_real_private_marker']})};
+  fs.mkdirSync(path.join(root,'scripts'));
+  for(const f of ['scan-source.py','verify_tarballs.py']) fs.copyFileSync(path.resolve(__dirname,'../scripts',f),path.join(root,'scripts',f));
+  fs.copyFileSync(path.resolve(__dirname,'../LICENSE'),path.join(root,'LICENSE'));
+  const paths=['packages/web/src/trace.zip','packages/mobile/src/case.mp4','packages/web/src/case.webm','packages/web/src/case-attachment.png','packages/web/src/case-'+ 'a'.repeat(32)+'.png','packages/web/src/allure.html','packages/web/src/allure-results/result.json','packages/web/src/.synora-evidence/screenshot.png'];
+  const check=()=>spawnSync('python3',['scripts/scan-source.py'],{cwd:root,env,encoding:'utf8'});
+  assert.equal(check().status,0);
+  for(const name of paths){
+    const f=path.join(root,name);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,'synthetic');
+    assert.equal(check().status,1,name);
+    fs.unlinkSync(f);
+  }
+  const makeTar=spawnSync('python3',['-c',`import tarfile,io,json,sys,pathlib
+with tarfile.open('fixture.tgz','w:gz') as tar:
+ def put(name, data):
+  info=tarfile.TarInfo('package/'+name); info.size=len(data); tar.addfile(info,io.BytesIO(data))
+ put('LICENSE',pathlib.Path('LICENSE').read_bytes()); put('NOTICE',b'Example notice'); put('package.json',json.dumps({'name':'@synora-test/web','license':'Apache-2.0','files':['src']}).encode())
+ for name in json.loads(sys.argv[1]): put(name.split('packages/',1)[1].split('/',1)[1],b'synthetic')`, JSON.stringify(paths)], {cwd:root,env,encoding:'utf8'});
+  assert.equal(makeTar.status,0,makeTar.stderr);
+  const scanned=spawnSync('python3',['scripts/verify_tarballs.py','fixture.tgz'],{cwd:root,env,encoding:'utf8'});
+  assert.equal(scanned.status,1); assert.equal((scanned.stdout.match(/forbidden path/g)||[]).length,paths.length);
+});

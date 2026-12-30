@@ -53,3 +53,28 @@ test('combined gateway rejects cross-engine symlink aliases',async t=>{
   fs.symlinkSync(path.join(root,'web'),path.join(root,'api'));
   await assert.rejects(createGateway({project:root}),/must not escape/);
 });
+
+test('real stdio planned/default gateway cannot select raw or private-provider extensions', {timeout:30000},async t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-mcp-provider-boundary-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ for(const e of engines)fs.mkdirSync(path.join(root,e));
+ // A package-like local module is inert even if project data names it.
+ const marker=path.join(root,'master','unexpected-import');
+ fs.writeFileSync(path.join(root,'master','private.cjs'),"require('node:fs').writeFileSync("+JSON.stringify(marker)+",'loaded')");
+ fs.writeFileSync(path.join(root,'master','synora.config.json'),JSON.stringify({providerModule:'./private.cjs',responseProvider:{module:'./private.cjs'}}));
+ const client=await connect(root,['--mode','planned']);
+ const text='name: Example\nsteps:\n  - id: local\n    tool: set\n    with:\n      vars:\n        sample: hello\n';
+ try{
+  const {tools}=await client.listTools();
+  assert.ok(!tools.some(x=>/provider|raw_context|raw_rows|raw_response/.test(x.name)));
+  const good=await client.callTool({name:'master_plan_draft',arguments:{draft:{file:'positive.yml',text}}});
+  assert.equal(JSON.parse(good.content[0].text).execution,'not-run');
+  for(const field of ['provider','providers','providerModule','reportAdapter','onRawResult','rawContext']){
+   const denied=await client.callTool({name:'master_plan_draft',arguments:{draft:{file:'positive.yml',text,[field]:'PRIVATE_MODULE'}}});
+   assert.equal(denied.isError,true);assert.doesNotMatch(JSON.stringify(denied),/PRIVATE_MODULE/);
+  }
+  assert.equal((await client.callTool({name:'master_save_workflow',arguments:{file:'positive.yml',text}})).isError,true);
+  assert.equal(fs.existsSync(path.join(root,'master','scenarios','positive.yml')),false);
+  assert.equal(fs.existsSync(marker),false);
+ }finally{await client.close()}
+});

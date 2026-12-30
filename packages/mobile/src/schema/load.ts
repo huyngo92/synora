@@ -1,4 +1,5 @@
 import {hasHelper} from '../commands/registry';
+import {MobileProvider,providerState} from '../provider';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAllDocuments, stringify } from 'yaml';
@@ -32,13 +33,14 @@ export function loadFlow(file:string):Flow {
   if(fs.statSync(target).size>512_000)throw new Error('YAML exceeds size limit');
   return parseFlow(fs.readFileSync(target,'utf8'));
 }
-export function loadSuite(file:string):Suite {
+export function loadSuite(file:string,provider?:MobileProvider):Suite {
+  const trusted=providerState(provider);
   const target=suitePath(file);
   if(/\.draft\.ya?ml$/i.test(target)||/\.draft\.ya?ml$/i.test(fs.realpathSync(target)))throw new Error('Unpublished draft cannot execute');
   const suite=parseOne(target,suiteSchema);
   const rel=suiteRelativePath(target).split('/');
   if(rel[0]==='suites'&&rel.length>2&&suite.config.environment!==rel[1])throw new Error('Suite environment must match its folder');
-  if(suite.config.account||suite.lifecycle?.authProfile)throw new Error('Project-specific account and authentication profiles are unsupported; use explicit project lifecycle flows and environment secret references');
+  if((suite.config.account&&!trusted?.resolveAccount)||(suite.lifecycle?.authProfile&&!trusted?.resolveAuthProfile&&!suite.config.account))throw new Error('Project-specific account and authentication profiles are unsupported; use explicit project lifecycle flows and environment secret references');
   if(suite.config.datasets&&new Set(suite.config.datasets).size!==suite.config.datasets.length)throw new Error('Duplicate suite dataset');
   const bound=[suite.config.dataset,...suite.groups.flatMap(g=>g.flows.map(f=>f.dataset))].filter(Boolean);
   if((bound.length||suite.config.datasets)&&!suite.config.environment)throw new Error('Dataset requires a bound suite environment');
@@ -64,18 +66,18 @@ export function resolveSuiteFlow(parent:string,child:string):string {
   const normalized=child.replace(/\\/g,'/');
   return yamlPath(FLOWS,normalized.startsWith('flows/')?normalized.slice('flows/'.length):path.resolve(path.dirname(target),normalized));
 }
-function graph(file:string,stack:string[],budget:{steps:number}):{flow:Flow;ids:string[]}{
+function graph(file:string,stack:string[],budget:{steps:number},provider?:MobileProvider):{flow:Flow;ids:string[]}{
   const target=yamlPath(FLOWS,file); const canonical=fs.realpathSync(target);
   if(stack.includes(canonical)||stack.length>=12)throw new Error('Flow cycle or nesting limit');
   const flow=loadFlow(target);
-  for(const step of flow.steps)if('runScript'in step&&!hasHelper(step.runScript.name))throw new Error('Unknown registered helper');
+  for(const step of flow.steps)if('runScript'in step&&!hasHelper(step.runScript.name,provider))throw new Error('Unknown registered helper');
   budget.steps+=flow.steps.length;
   if(budget.steps>5000)throw new Error('Expanded step limit exceeded');
-  const ids=flow.steps.flatMap((s,i)=>'runFlow'in s?graph(resolveChild(target,s.runFlow.file),[...stack,canonical],budget).ids.map(id=>(i+1)+'.'+id):[String(i+1)]);
+  const ids=flow.steps.flatMap((s,i)=>'runFlow'in s?graph(resolveChild(target,s.runFlow.file),[...stack,canonical],budget,provider).ids.map(id=>(i+1)+'.'+id):[String(i+1)]);
   validateManualMappings(flow.header.manual,ids);
   return {flow,ids};
 }
-export function validateGraph(file:string,stack:string[]=[],budget={steps:0}):Flow{return graph(file,stack,budget).flow;}
+export function validateGraph(file:string,stack:string[]=[],budget={steps:0},provider?:MobileProvider):Flow{providerState(provider);return graph(file,stack,budget,provider).flow;}
 export function serializeFlow(flow:Flow):string {const f=flowSchema.parse(flow);return stringify(f.header)+'---\n'+stringify(f.steps);}
 export function loadCatalog():Catalog {
   const dir=path.join(ROOT,'selectors');const out:Catalog=Object.create(null);if(!fs.existsSync(dir))return out;

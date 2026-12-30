@@ -1,6 +1,6 @@
 {
   "name": "synora-workspace",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "license": "Apache-2.0",
   "engines": {
@@ -26,7 +26,8 @@
     "check:install": "node scripts/verify-install.cjs",
     "studio": "node scripts/studio-all.cjs",
     "release:version": "node scripts/prepare-version.cjs",
-    "test:release-version": "node --test tests/release-version.test.cjs"
+    "test:release-version": "node --test tests/release-version.test.cjs",
+    "test:providers": "node --test tests/provider-integration.test.cjs"
   },
   "devDependencies": {
     "typescript": "^5.4.5"

@@ -51,6 +51,8 @@ export interface StepDef {
   id: string;
   name?: string;
   tool: ToolId;
+  /** Named owner-local callback; supported only by the programmatic provider API. */
+  provider?: string;
   enabled?: boolean;
   /** Biểu thức điều kiện, VD: "${vars.env} == 'dev'" */
   when?: string;

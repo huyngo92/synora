@@ -5,6 +5,16 @@ node_modules/
 .env
 .env.*
 test-results/
+allure-results/
+allure-report/
+playwright-report/
+.synora-evidence/
+*.webm
+*.mp4
+*.zip
+*-attachment.png
+case-*.png
+allure.html
 /reports/
 coverage/
 artifacts/

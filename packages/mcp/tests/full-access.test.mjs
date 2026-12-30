@@ -84,10 +84,24 @@ test('Full Access MCP can author and run in selected operator-approved API proje
   const collectionId=Buffer.from('automation/fixture').toString('base64url');
   await call('api_write_request',{collectionId,requestPath:'demo.bru',request:{name:'Create synthetic',method:'POST',urlPath:'/example',expectedStatus:201}});
   assert.match(fs.readFileSync(path.join(col,'demo.bru'),'utf8'),/post \{/);
+  for(const field of ['provider','providerModule','responseProvider','reportAdapter','rawContext','includeHeaders']){
+   const denied=await c.callTool({name:'api_full_run',arguments:{collectionId,[field]:'./private.cjs'}});
+   assert.equal(denied.isError,true);
+  }
+  assert.equal(submitted,0);
+  assert.equal((await call('ai_control_status',{})).remainingRuns,1);
   assert.equal((await call('api_full_run',{collectionId})).runId,runId);assert.equal(submitted,1);
   const status=await call('api_full_status',{runId});assert.equal(status.summary.passCount,1);assert.doesNotMatch(JSON.stringify(status),/MOCK_PRIVATE/);
   const foreign=await c.callTool({name:'api_full_cancel',arguments:{runId:randomUUID()}});assert.equal(foreign.isError,true);assert.equal(cancelled,0);
   assert.equal((await call('api_full_cancel',{runId})).cancelRequested,true);assert.equal(cancelled,1);
   const mode=await call('ai_control_status',{});assert.equal(mode.mode,'full-access');assert.equal(mode.remainingRuns,0);
  }finally{await c.close()}
+});
+
+test('Full Access JSON policy cannot grant owner-local providers',t=>{
+ const root=project(t),data=config(root,'http://127.0.0.1:17733'),file=policyFile(root,data);
+ for(const key of ['providerModule','reportAdapter','responseProvider','rawContext','beforeFlow']){
+  fs.writeFileSync(file,JSON.stringify({...data,engines:{api:{...data.engines.api,[key]:'./private.cjs'}}}));
+  assert.throws(()=>createFullAccess({root,policyFile:file}),/Full Access policy or request rejected/);
+ }
 });

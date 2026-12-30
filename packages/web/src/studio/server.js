@@ -106,7 +106,7 @@ function parseSuiteDetail(filePath) {
     const lines = raw.split('\n');
     const detail = {
         name: path.basename(filePath, path.extname(filePath)),
-        config: { browser: 'chromium', headed: false, timeout: 30000, trace: 'off', screenshot: 'only-on-failure' },
+        config: { browser: 'chromium', headed: false, timeout: 30000, trace: 'off', screenshot: 'on' },
         data: [],
         groups: [],
     };
@@ -250,6 +250,11 @@ function discoverFlows() {
     return results;
 }
 const reportUrl = (abs) => '/reports/' + path.relative(REPORTS_DIR, abs).replace(/\\/g, '/');
+function mediaLocked(run,dir=run?.outputDir){
+    const id=run?.id;
+    const retained=Boolean(dir&&fs.existsSync(path.join(dir,'evidence')))||Boolean(id&&/^[a-z0-9]{1,40}$/.test(id)&&fs.existsSync(path.join(REPORTS_DIR,'allure',id,'media-manifest.json')));
+    return (run?.mediaEvidence===true||retained)&&!(run?.mediaEvidence===true&&process.env.SYNORA_WEB_MEDIA_EVIDENCE==='1');
+}
 function publicStatus(s) {
     const out = { ...s };
     if (out.reportHtmlPath) {
@@ -259,6 +264,7 @@ function publicStatus(s) {
             out.reportJsonUrl = reportUrl(json);
     }
     out.allureReportPath = (0, allure_1.terminalWeb)(s) && (0, synora_allure_1.allureReady)(REPORTS_DIR, s.id) ? '/api/run/' + encodeURIComponent(s.id) + '/allure' : undefined;
+    if(mediaLocked(s)){delete out.reportHtmlPath;delete out.reportJsonUrl;delete out.allureReportPath;delete out.traceFiles;}
     delete out.debugPauseFile;
     delete out.sourcePath;
     delete out.outputDir;
@@ -325,6 +331,12 @@ function enqueueRun(config, fullContext = null) {
         throw new Error('Invalid trace');
     if (config.screenshot && !['on', 'off', 'only-on-failure'].includes(config.screenshot))
         throw new Error('Invalid screenshot');
+    if (config.video && !['on','off','retain-on-failure'].includes(config.video))throw new Error('Invalid video');
+    if(config.mediaEvidence!==undefined&&typeof config.mediaEvidence!=='boolean')throw new Error('Invalid media consent');
+    const wantsMedia=config.mediaEvidence===true;
+    if(wantsMedia&&(fullContext||process.env.SYNORA_WEB_MEDIA_EVIDENCE!=='1'))throw new Error('Media evidence requires owner-local Studio opt-in: SYNORA_WEB_MEDIA_EVIDENCE=1');
+    if(wantsMedia&&item.type==='suite'&&require('../cli/suite').parseSuiteText(fs.readFileSync(item.path,'utf8')).config.userDataDir)throw new Error('Media evidence unavailable for persistent authentication profile');
+    config={...config,mediaEvidence:wantsMedia,screenshot:wantsMedia?(config.screenshot||'on'):'off',trace:wantsMedia?(config.trace||'off'):'off',video:wantsMedia?(config.video||'off'):'off',liveView:wantsMedia&&config.liveView===true};
     if (config.dataFiles !== undefined && (!Array.isArray(config.dataFiles) || config.dataFiles.length > 100))
         throw new Error('Invalid data files');
     for (const df of config.dataFiles || []) {
@@ -357,6 +369,7 @@ function enqueueRun(config, fullContext = null) {
         liveView: config.liveView || undefined,
         baseUrl: config.baseUrl || undefined,
         trace: config.trace,
+        mediaEvidence: config.mediaEvidence===true, screenshot:config.screenshot, video:config.video,
         timeout: config.timeout,
         editedData: config.dataFiles?.filter((d) => d.content !== undefined).length || undefined,
         ...(config.debug ? { debugMode: true, sourcePath: item.path } : {}),
@@ -429,6 +442,8 @@ function launchRun(entry) {
         args.push('--browser', config.browser);
     if (config.baseUrl)
         args.push('--base-url', config.baseUrl);
+    if(config.mediaEvidence===true)args.push('--allow-media-evidence');
+    if(config.video)args.push('--video',config.video);
     if (config.trace)
         args.push('--trace', config.trace);
     if (config.screenshot)
@@ -548,6 +563,10 @@ function launchRun(entry) {
             }
             catch { }
         }
+        // A cancelled child can leave a hidden Playwright staging directory.
+        try{const evidenceDir=path.join(outputDir,'evidence');if(fs.realpathSync(evidenceDir)===evidenceDir)
+            for(const e of fs.readdirSync(evidenceDir,{withFileTypes:true}))if(e.isDirectory()&&/^_capture-[A-Za-z0-9]+$/.test(e.name))fs.rmSync(path.join(evidenceDir,e.name),{recursive:true,force:true});
+        }catch{}
         const htmlReport = path.join(outputDir, 'report.html');
         if (fs.existsSync(htmlReport)) {
             status.reportHtmlPath = htmlReport;
@@ -572,9 +591,9 @@ function launchRun(entry) {
             try {
                 for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
                     const full = path.join(dir, e.name);
-                    if (e.isDirectory())
+                    if (e.isDirectory()&&e.name==='evidence')
                         scanTraces(full);
-                    else if (e.isFile() && e.name.endsWith('.zip')) {
+                    else if (status.mediaEvidence===true&&e.isFile()&&/^case-[a-f0-9]{32}\.zip$/.test(e.name)&&insideExisting(outputDir,full)) {
                         traceFiles.push('/reports/' + path.relative(REPORTS_DIR, full).replace(/\\/g, '/'));
                     }
                 }
@@ -718,9 +737,16 @@ app.use('/reports', (req, res, next) => {
         return;
     }
     const file = path.resolve(REPORTS_DIR, rel);
-    if (rel.split('/').some(x=>x.startsWith('_')||x.startsWith('.')) || !/^run_[a-z0-9]+_[A-Za-z0-9_]+\//.test(rel) || !/\.(html?|json|png|jpe?g|zip|css|js|svg|webp|woff2|txt)$/i.test(rel) || !insideExisting(REPORTS_DIR, file)) {
+    if (rel.split('/').some(x=>x.startsWith('_')||x.startsWith('.')) || !/^run_[a-z0-9]+_[A-Za-z0-9_]+\//.test(rel) || !/\.(html?|json|png|jpe?g|zip|webm|css|js|svg|webp|woff2|txt)$/i.test(rel) || !insideExisting(REPORTS_DIR, file)) {
         res.status(404).end();
         return;
+    }
+    const parts=rel.split('/'),id=/^run_([a-z0-9]+)_/.exec(parts[0])?.[1],entry=id&&runRegistry.get(id),runDir=path.join(REPORTS_DIR,parts[0]);
+    if(mediaLocked(entry?.status,runDir)){res.status(403).end();return;}
+    if(rel.includes('/evidence/')){
+        if(process.env.SYNORA_WEB_MEDIA_EVIDENCE!=='1'||!entry||entry.status.mediaEvidence!==true||entry.status.outputDir!==runDir||parts.length!==3||!/^case-[a-f0-9]{32}\.(png|webm|zip)$/.test(parts[2])||!fs.lstatSync(file).isFile()||fs.lstatSync(file).nlink!==1){res.status(404).end();return;}
+        res.setHeader('Cache-Control','no-store');
+        if(/\.(webm|zip)$/i.test(file))res.setHeader('Content-Disposition','attachment');
     }
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src data: 'self'; font-src data: 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
     res.sendFile(file);
@@ -850,6 +876,12 @@ app.get('/api/flows', (_req, res) => {
 });
 app.post('/api/run', async (req, res) => {
     const config = req.body;
+    // Owner-local provider callbacks are intentionally unreachable from HTTP.
+    if (!config || typeof config !== 'object' || Array.isArray(config) ||
+        ['provider','onCapture','beforeFlow','initialVars','capturePaths','responseProvider','rawContext'].some(key=>Object.hasOwn(config,key))) {
+        res.status(400).json({ error: 'Invalid Web run request; trusted providers are programmatic only' });
+        return;
+    }
     if (!config.suiteId) {
         res.status(400).json({ error: 'suiteId is required' });
         return;
@@ -896,6 +928,7 @@ app.get('/api/run/:id/allure', async (req, res) => {
         res.status(404).json({ error: 'Completed Allure report unavailable' });
         return;
     }
+    if(mediaLocked(run)){res.status(403).json({error:'Local evidence access disabled'});return;}
     try {
         const file = await (0, synora_allure_1.generateAllure)(REPORTS_DIR, run.id);
         res.setHeader('Cache-Control', 'no-store');
@@ -1036,6 +1069,7 @@ app.get('/api/run/:id/pdf', async (req, res) => {
         res.status(404).type('text').send('Report not available');
         return;
     }
+    if(mediaLocked(entry.status)){res.status(403).end();return;}
     if (pdfBusy) {
         res.status(429).type('text').send('PDF already exporting');
         return;
@@ -1059,6 +1093,7 @@ app.get('/api/run/:id/excel', async (req, res) => {
         res.status(404).json({ error: 'Run not found' });
         return;
     }
+    if(mediaLocked(entry.status)){res.status(403).end();return;}
     const htmlPath = entry.status.reportHtmlPath;
     if (!htmlPath||!insideExisting(REPORTS_DIR,htmlPath)) {
         res.status(404).json({ error: 'Report not available yet' });
@@ -1233,7 +1268,7 @@ app.get('/api/run/:id/open-trace', (req, res) => {
         : traceParam;
     const absPath = path.resolve(REPORTS_DIR, relPath);
     const reportsBase = REPORTS_DIR.endsWith(path.sep) ? REPORTS_DIR : REPORTS_DIR + path.sep;
-    if (!insideExisting(REPORTS_DIR, absPath) || !/\.zip$/i.test(absPath)) {
+    if (process.env.SYNORA_WEB_MEDIA_EVIDENCE!=='1'||entry.status.mediaEvidence!==true||!entry.status.outputDir||!insideExisting(path.join(entry.status.outputDir,'evidence'),absPath)||!/^case-[a-f0-9]{32}\.zip$/.test(path.basename(absPath))) {
         res.status(403).json({ error: 'Access denied: path outside reports directory' });
         return;
     }

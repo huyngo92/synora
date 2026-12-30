@@ -1,3 +1,4 @@
+import {hasLocalProviderOption} from './local-boundary.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import {createHash,randomUUID} from 'node:crypto';
@@ -17,7 +18,7 @@ function checkedPolicy(file,root){
  const keys=['version','projectRoot','environment','approvedTestEnvironment','fullAccessApproved','allConfiguredTargetsAreTest','maxRuns','engines'];
  if(!object(d)||Object.keys(d).some(k=>!keys.includes(k))||d.version!==1||d.projectRoot!==root||
     !testEnvs.has(d.environment)||d.approvedTestEnvironment!==true||d.fullAccessApproved!==true||
-    d.allConfiguredTargetsAreTest!==true||!object(d.engines)||Object.keys(d.engines).some(k=>!engines.includes(k)||!object(d.engines[k])))reject();
+    d.allConfiguredTargetsAreTest!==true||!object(d.engines)||Object.keys(d.engines).some(k=>!engines.includes(k)||!object(d.engines[k])||hasLocalProviderOption(d.engines[k])))reject();
  const maxRuns=d.maxRuns??20;
  if(!Number.isInteger(maxRuns)||maxRuns<1||maxRuns>100)reject();
  for(const e of Object.keys(d.engines)){

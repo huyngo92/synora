@@ -1,6 +1,6 @@
 {
   "name": "@synora-test/web",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "YAML-first Playwright web automation, recorder and local Studio",
   "main": "src/index.js",
   "bin": {
@@ -38,8 +38,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@synora-test/core": "1.0.1",
-    "@synora-test/studio": "1.0.1",
+    "@synora-test/core": "1.0.2",
+    "@synora-test/studio": "1.0.2",
     "allure": "3.34.1",
     "exceljs": "^4.4.0",
     "express": "^4.21.2"

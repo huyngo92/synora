@@ -58,3 +58,14 @@ Use the separate [AI Test & Record mode](ai-test-record.md) to run a limited pol
 Do not paste credentials or real customer data into tool arguments. Tool output is intended as authoring metadata, not a source dump. Validation checks syntax/structure only; it cannot confirm business correctness, database state or live element selectors. The Mobile package also has its separate explicitly configured live recorder/device MCP; see mobile docs.
 
 Writes are limited by the individual adapter's permitted file types, project-root checks and overwrite guard. Treat the MCP client and project as trusted local software. Keep `--allow-write` disabled for general discovery and enable it only in a dedicated test workspace.
+
+## Owner-local provider hooks
+
+Programmatic provider hooks documented by individual engines are for explicitly
+trusted local JavaScript hosts only. No MCP mode exposes a provider loader, raw
+response/row capture, private context or arbitrary module paths. Neither a
+provider entry in AI policy nor a tool argument grants permission to activate
+one. Planned remains offline; Approved and Full Access still use the installed,
+reviewed engine adapters and their existing policy gates. Provider exceptions
+are not returned, and controlled trial summaries expose only allowlisted
+aggregate metrics and reason codes.

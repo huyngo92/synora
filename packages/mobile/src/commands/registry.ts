@@ -4,9 +4,11 @@ import { DriverFacade, ElementHandle } from '../session/driver';
 import { concreteStrategies } from '../selectors/resolve';
 import { AssertionFailure,check,delay } from '../engine/errors';
 import {safeStepNotice} from '../engine/step-diagnostics';
+import {MobileProvider,providerHelper} from '../provider';
 export interface SuiteSessionContext {authProfile:string;credentialSubmitted:boolean;usernameSubmitted?:boolean;established:boolean;}
 export interface CommandContext {
   suiteSession?:SuiteSessionContext;
+  provider?:MobileProvider;
   driver:DriverFacade;catalog:Catalog;data:DataContext;signal:AbortSignal;deadline:number;
   evidence(name:string):Promise<void>;
   notice?(message:string):void;
@@ -21,10 +23,11 @@ export function registerHelper(name:string,helper:Helper,validate?:(params:Vars,
   helpers[name]=helper;
   if(validate)validators[name]=validate;
 }
-export function hasHelper(name:string){return Object.hasOwn(helpers,name);}
+export function hasHelper(name:string,provider?:MobileProvider){return provider?Boolean(providerHelper(provider,name)):Object.hasOwn(helpers,name);}
 export function hasRegisteredHelpers(){return Object.keys(helpers).length>0;}
-export function validateHelper(name:string,params:Vars,checkSelector?:HelperSelectorCheck){
-  if(!hasHelper(name))throw new Error('Unknown registered helper');
+export function validateHelper(name:string,params:Vars,checkSelector?:HelperSelectorCheck,provider?:MobileProvider){
+  if(!hasHelper(name,provider))throw new Error('Unknown registered helper');
+  if(provider){try{providerHelper(provider,name)?.validate?.(params,checkSelector);}catch{throw new Error('Project helper validation failed');}return;}
   validators[name]?.(params,checkSelector);
 }
 export async function visible(c:CommandContext,s:Selector):Promise<ElementHandle[]>{
@@ -97,8 +100,9 @@ export async function execute(c:CommandContext,s:Step){
   else if('waitFor' in s)await wait({...c,deadline:Math.min(c.deadline,Date.now()+(s.waitFor.timeoutMs??Infinity))},s.waitFor.target,s.waitFor.state);
   else if('takeScreenshot' in s)await c.evidence(s.takeScreenshot);
   else if('runScript' in s){
-    validateHelper(s.runScript.name,s.runScript.params);
-    await helpers[s.runScript.name]({...c,notice:message=>{const safe=safeStepNotice(message);if(safe)c.notice?.(safe);},evidence:async()=>{}},s.runScript.params);
+    validateHelper(s.runScript.name,s.runScript.params,undefined,c.provider);
+    const helper=c.provider?providerHelper(c.provider,s.runScript.name)!.execute:helpers[s.runScript.name];
+    await helper({...c,notice:message=>{const safe=safeStepNotice(message);if(safe)c.notice?.(safe);},evidence:async()=>{}},s.runScript.params);
   }
   else throw new Error('Nested flow must be handled by engine');
   check(c.signal,c.deadline);

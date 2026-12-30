@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { YamlRunner } = require('../runner/YamlRunner');
 const { generateHtmlReport, generateJsonReport } = require('../runner/reporter');
+const {configureMedia,createMediaStore,openCaptureContext,startTrace}=require('../runner/media');
 const { execSync } = require('child_process');
 
 /**
@@ -31,7 +32,8 @@ const { execSync } = require('child_process');
  *   --open                     Auto-open the HTML report after run
  */
 async function run(argv) {
-  const opts = _parseArgs(argv);
+  const raw = _parseArgs(argv);
+  const opts = configureMedia(raw,raw.allowMediaEvidence);
 
   if (!opts.target) {
     console.error('Usage: synora-test run <file.yaml|directory> [options]');
@@ -52,6 +54,7 @@ async function run(argv) {
 
   const outputDir = path.resolve(process.cwd(), opts.outputDir);
   fs.mkdirSync(outputDir, { recursive: true });
+  const mediaStore=createMediaStore(outputDir,opts.mediaEvidence);
   const startedAt = new Date().toISOString();
   const reportInfo = {
     name: path.basename(String(opts.target)).replace(/\.ya?ml$/i, '') || 'Test Report',
@@ -85,22 +88,13 @@ async function run(argv) {
     const slug = _slug(file);
     console.log(`▶  Starting: ${name}`);
 
-    const context = await browser.newContext({ignoreHTTPSErrors:opts.insecure===true});
-    const page = await context.newPage();
-
-    // --- Trace ---
-    const traceEnabled = opts.trace === 'on' || opts.trace === 'retain-on-failure';
-    if (traceEnabled) {
-      await context.tracing.start({
-        screenshots: true,
-        snapshots: true,
-        sources: false,
-      });
-    }
+    const media=mediaStore?.case(opts.video!=='off');
+    const {context,page}=await openCaptureContext(browser,{ignoreHTTPSErrors:opts.insecure===true},media);
+    const traceEnabled=await startTrace(context,opts.trace==='on'||opts.trace==='retain-on-failure');
 
     const runner = new YamlRunner({
       timeout: opts.timeout,
-      stepScreenshotDir: opts.screenshot === 'off' ? undefined : path.join(outputDir, 'screenshots', slug),
+      allowMediaEvidence:opts.mediaEvidence,
     });
     const startTime = Date.now();
     let passed = false;
@@ -148,33 +142,15 @@ async function run(argv) {
 
     const duration = Date.now() - startTime;
 
-    // --- Screenshot ---
     const takeScreenshot = opts.screenshot === 'on' || (opts.screenshot === 'only-on-failure' && !passed);
-    if (takeScreenshot) {
-      try {
-        screenshotFile = path.join(outputDir, 'screenshots', `${slug}.png`);
-        fs.mkdirSync(path.dirname(screenshotFile), { recursive: true });
-        await page.screenshot({ path: screenshotFile, fullPage: true });
-      } catch {
-        // ignore screenshot errors
-      }
-    }
-
-    // --- Stop trace ---
-    if (traceEnabled) {
-      const saveTrace = opts.trace === 'on' || (opts.trace === 'retain-on-failure' && !passed);
-      if (saveTrace) {
-        traceFile = path.join(outputDir, 'traces', `${slug}.zip`);
-        fs.mkdirSync(path.dirname(traceFile), { recursive: true });
-        await context.tracing.stop({ path: traceFile });
-        console.log(`   📦 Trace: ${path.relative(process.cwd(), traceFile)}`);
-      } else {
-        await context.tracing.stop(); // discard
-      }
-    }
-
-    await context.close();
-    return { name, passed, duration, error: errorMsg, screenshot: screenshotFile, traceFile, steps: runner.stepResults };
+    if(takeScreenshot) screenshotFile=await media?.screenshot(page);
+    if(traceEnabled) traceFile=await media?.trace(context,opts.trace==='on'||!passed);
+    let videoFile;
+    try{
+      await context.close();
+      videoFile=await media?.video(page,opts.video==='on'||(opts.video==='retain-on-failure'&&!passed));
+    }finally{media?.cleanup()}
+    return { name, passed, duration, error:errorMsg, screenshot:screenshotFile, traceFile, videoFile, media:media?.records, steps:runner.stepResults };
   }
 
   // Run in batches of `concurrency`
@@ -249,7 +225,8 @@ function _parseArgs(argv) {
     baseUrl: null,
     parallel: 1,
     trace: 'off',                  // on | retain-on-failure | off
-    screenshot: 'only-on-failure', // on | only-on-failure | off
+    screenshot: undefined, // authorized default on, otherwise off
+    video:'off',
     outputDir: 'test-results',
     report: true,           // generate Playwright HTML report by default
     reportDir: 'playwright-report',
@@ -275,6 +252,10 @@ function _parseArgs(argv) {
       opts.baseUrl = argv[++i];
     } else if (arg === '--parallel' || arg === '-p') {
       opts.parallel = parseInt(argv[++i] ?? '2', 10);
+    } else if(arg==='--allow-media-evidence'){
+      opts.allowMediaEvidence=true;
+    } else if(arg==='--video'){
+      const next=argv[i+1];opts.video=next&&!next.startsWith('--')?argv[++i]:'on';
     } else if (arg === '--trace') {
       // --trace          → defaults to 'on'
       // --trace on|retain-on-failure|off

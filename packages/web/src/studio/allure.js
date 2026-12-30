@@ -12,6 +12,7 @@ const node_fs_1 = __importDefault(require("node:fs"));
 const node_crypto_1 = require("node:crypto");
 const node_path_1 = __importDefault(require("node:path"));
 const synora_allure_1 = require("@synora-test/core/allure");
+const {mediaRecords}=require("../runner/media");
 function safeLabel(v) { return typeof v === 'string' && v.length <= 100 && /^[\p{L}\p{N}][\p{L}\p{N} .,&()_-]*$/u.test(v) && !/[0-9]{4,}|PRIVATE|SECRET|PASSWORD|TOKEN|CREDENTIAL|SENTINEL|OTP|BEARER|AUTHORIZATION/i.test(v) ? v : undefined; }
 function source(root, rel) { if (typeof rel !== 'string' || !/^flows\/[A-Za-z0-9_./ -]+\.ya?ml$/i.test(rel))
     return; const base = node_path_1.default.resolve(root, 'flows'), f = node_path_1.default.resolve(root, rel); if (!f.startsWith(base + node_path_1.default.sep))
@@ -74,7 +75,7 @@ function webAllureCases(run, raw, html = '', webRoot) {
             const flowDef = webRoot ? source(webRoot, r.name) : undefined;
             const flowName = title(flowDef) || 'Flow ' + (ci + 1);
             const passed = steps.filter(x => x.status === 'passed').length, failed = steps.filter(x => x.status === 'failed').length;
-            out.push({ name: flowName, id: `${(0, node_crypto_1.createHash)('sha256').update(run.suiteFile ?? run.suiteType ?? 'web').digest('hex').slice(0, 16)}.g${gi + 1}.f${ci + 1}`, suite, group, status: st, durationMs: finite(r.duration), steps, description: 'Web flow execution · Playwright', failureCategory: st === 'failed' ? (steps.some(x => x.status === 'failed' && / · assert/.test(x.name)) ? 'assertion' : 'execution') : undefined, parameters: [{ name: 'Flow position', value: String(ci + 1) }, { name: 'Group position', value: String(gi + 1) }, { name: 'Engine', value: 'Playwright' }, ...(run.browser && ['chromium', 'firefox', 'webkit'].includes(run.browser) ? [{ name: 'Browser', value: run.browser }] : []), { name: 'Steps passed', value: String(passed) }, { name: 'Steps failed', value: String(failed) }, ...(steps.some(x => x.status === 'failed' && / · assert/.test(x.name)) ? [{ name: 'Assertion', value: 'Failed' }] : [])] });
+            out.push({ ...(run.mediaEvidence===true?{media:mediaRecords(r.media)}:{}), name: flowName, id: `${(0, node_crypto_1.createHash)('sha256').update(run.suiteFile ?? run.suiteType ?? 'web').digest('hex').slice(0, 16)}.g${gi + 1}.f${ci + 1}`, suite, group, status: st, durationMs: finite(r.duration), steps, description: 'Web flow execution · Playwright', failureCategory: st === 'failed' ? (steps.some(x => x.status === 'failed' && / · assert/.test(x.name)) ? 'assertion' : 'execution') : undefined, parameters: [{ name: 'Flow position', value: String(ci + 1) }, { name: 'Group position', value: String(gi + 1) }, { name: 'Engine', value: 'Playwright' }, ...(run.browser && ['chromium', 'firefox', 'webkit'].includes(run.browser) ? [{ name: 'Browser', value: run.browser }] : []), { name: 'Steps passed', value: String(passed) }, { name: 'Steps failed', value: String(failed) }, ...(steps.some(x => x.status === 'failed' && / · assert/.test(x.name)) ? [{ name: 'Assertion', value: 'Failed' }] : [])] });
         }
     }
     if (run.cancelled)
@@ -127,7 +128,8 @@ function exportWebAllure(root, run) {
             catch { }
             html = readReport(dir, 'report.html', 32_000_000) ?? '';
         }
-        return (0, synora_allure_1.writeAllure)(root, run.id, 'web', webAllureCases(run, json, html, node_path_1.default.dirname(root)), { label: safeEnv(run.env), runner: run.browser && ['chromium', 'firefox', 'webkit'].includes(run.browser) ? 'Playwright ' + { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' }[run.browser] : 'Playwright', platform: process.platform, node: process.versions.node });
+        const evidence=run.mediaEvidence===true&&dir&&node_fs_1.default.existsSync(node_path_1.default.join(dir,'evidence'))?synora_allure_1.createLocalEvidence({root:node_path_1.default.join(dir,'evidence')}):undefined;
+        return (0, synora_allure_1.writeAllure)(root, run.id, 'web', webAllureCases(run, json, html, node_path_1.default.dirname(root)), { label: safeEnv(run.env), runner: run.browser && ['chromium', 'firefox', 'webkit'].includes(run.browser) ? 'Playwright ' + { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' }[run.browser] : 'Playwright', platform: process.platform, node: process.versions.node },evidence);
     }
     catch {
         return false;

@@ -14,9 +14,11 @@ const path = require('path');
  *   ${KEY:-default}         — default value if key is missing
  */
 class DataLoader {
-  constructor(flowDir) {
+  constructor(flowDir, { allowEnv = true } = {}) {
     this._flowDir = flowDir; // directory of the YAML file being run
     this._vars = {};         // flat runtime var store
+    this._allowEnv = allowEnv;
+    this._captured = new Set();
   }
 
   /** Load a data file and merge into vars under the given namespace */
@@ -40,14 +42,30 @@ class DataLoader {
 
     if (namespace)
       this.set(namespace, data);
-    else
-      Object.assign(this._vars, typeof data === 'object' && !Array.isArray(data) ? data : { data });
+    else {
+      for (const [key, value] of Object.entries(data && typeof data === 'object' && !Array.isArray(data) ? data : { data })) {
+        assertSegment(key);
+        this._vars[key] = value;
+      }
+    }
   }
 
   /** Set a variable at a dot-notation path */
   set(path, value) {
     _setPath(this._vars, path, value);
+    const normalized = path.replace(/\[(\d+)\]/g, '.$1');
+    for (const captured of this._captured) {
+      if (captured === normalized || captured.startsWith(normalized + '.') || normalized.startsWith(captured + '.'))
+        this._captured.delete(captured);
+    }
   }
+
+  setCaptured(path, value) {
+    this.set(path, value);
+    this._captured.add(path.replace(/\[(\d+)\]/g, '.$1'));
+  }
+
+  wasCaptured(path) { return this._captured.has(path.replace(/\[(\d+)\]/g, '.$1')); }
 
   /** Get a variable at a dot-notation path */
   get(dotPath) {
@@ -75,7 +93,7 @@ class DataLoader {
 
       // Try vars first, then process.env
       let resolved = _getPath(this._vars, key);
-      if (resolved === undefined)
+      if (resolved === undefined && this._allowEnv)
         resolved = process.env[key];
       if (resolved === undefined)
         resolved = defaultVal !== undefined ? defaultVal : match; // keep original if unresolved
@@ -92,8 +110,10 @@ class DataLoader {
       return obj.map(item => this.resolveDeep(item));
     if (obj !== null && typeof obj === 'object') {
       const result = {};
-      for (const [k, v] of Object.entries(obj))
+      for (const [k, v] of Object.entries(obj)) {
+        assertSegment(k);
         result[k] = this.resolveDeep(v);
+      }
       return result;
     }
     return obj;
@@ -108,9 +128,10 @@ function _getPath(obj, dotPath) {
   // Support array indexing: users[0].name → users.0.name
   const normalized = dotPath.replace(/\[(\d+)\]/g, '.$1');
   const parts = normalized.split('.');
+  parts.forEach(assertSegment);
   let cur = obj;
   for (const part of parts) {
-    if (cur === null || cur === undefined)
+    if (cur === null || cur === undefined || !Object.hasOwn(Object(cur), part))
       return undefined;
     cur = cur[part];
   }
@@ -120,14 +141,19 @@ function _getPath(obj, dotPath) {
 function _setPath(obj, dotPath, value) {
   const normalized = dotPath.replace(/\[(\d+)\]/g, '.$1');
   const parts = normalized.split('.');
+  parts.forEach(assertSegment);
   let cur = obj;
   for (let i = 0; i < parts.length - 1; i++) {
     const p = parts[i];
-    if (cur[p] === undefined || typeof cur[p] !== 'object')
+    if (!Object.hasOwn(cur, p) || cur[p] === null || typeof cur[p] !== 'object')
       cur[p] = {};
     cur = cur[p];
   }
   cur[parts[parts.length - 1]] = value;
+}
+
+function assertSegment(key) {
+  if (!key || ['__proto__', 'constructor', 'prototype'].includes(key)) throw new Error('Unsafe variable path');
 }
 
 function _parseCsv(content) {
@@ -137,7 +163,7 @@ function _parseCsv(content) {
   return lines.slice(1).map(line => {
     const values = line.split(',').map(v => v.trim().replace(/^"|"$/g, ''));
     const row = {};
-    headers.forEach((h, i) => { row[h] = values[i] ?? ''; });
+    headers.forEach((h, i) => { assertSegment(h); row[h] = values[i] ?? ''; });
     return row;
   });
 }

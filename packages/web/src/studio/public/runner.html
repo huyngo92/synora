@@ -157,7 +157,7 @@
   async function runScreen(suite, el, ctx) {
     const { esc } = ctx;
     const isSuite = suite.type === 'suite';
-    let cfg = { browser: 'chromium', headed: false, timeout: 30000, trace: 'off', baseUrl: '' };
+    let cfg = { browser: 'chromium', headed: false, timeout: 30000, trace: 'off', screenshot:'on', video:'off', baseUrl: '' };
     let data = [];
     if (isSuite) {
       if (!detailCache.has(suite.id)) detailCache.set(suite.id, await ctx.api('GET', '/api/suite/' + encodeURIComponent(suite.id)));
@@ -174,6 +174,11 @@
         <div><label class="f-label" for="w-trace">Trace</label>${sel('w-trace', [['off', 'Off'], ['retain-on-failure', 'Retain on failure'], ['on', 'On']], cfg.trace)}</div>
         <div><label class="f-label" for="w-timeout">Timeout (ms)</label><input type="number" id="w-timeout" min="1000" step="1000" value="${esc(cfg.timeout || 30000)}"></div>
       </div>
+      <div class="cfg-row web-options"><label class="check"><input type="checkbox" id="w-media"> Lưu evidence cục bộ đã review (có thể chứa dữ liệu nhạy cảm)</label></div>
+      <div class="cfg-grid tight cfg-row">
+        <div><label class="f-label" for="w-shot">Screenshot</label>${sel('w-shot',[['on','Pass & Fail'],['only-on-failure','Failure only'],['off','Off']],cfg.screenshot||'on')}</div>
+        <div><label class="f-label" for="w-video">Video (isolated flow)</label>${sel('w-video',[['off','Off'],['retain-on-failure','Failure only'],['on','Pass & Fail']],cfg.video||'off')}</div>
+      </div><div class="cfg-row"><small>Evidence mặc định tắt. Chỉ bật khi chủ máy đã cấu hình SYNORA_WEB_MEDIA_EVIDENCE=1 và kiểm tra flow không chứa login, dữ liệu thật hoặc truy cập chưa được phép. Trace có thể chứa request/DOM; không chia sẻ. Profile SSO không hỗ trợ evidence.</small></div>
       <div class="cfg-row"><label class="f-label" for="w-base">Base URL (override, tuỳ chọn)</label><input id="w-base" placeholder="VD: https://staging.example.com" value="${esc(cfg.baseUrl || '')}"></div>
       <div class="cfg-row web-options">
         <label class="check"><input type="checkbox" id="w-headed" ${cfg.headed ? 'checked' : ''}> Headed (mở trình duyệt)</label>
@@ -188,6 +193,8 @@
         <details class="syn-legacy-help"><summary>Cách dùng data file</summary><div>Đường dẫn tương đối từ <code>flows/suites/</code>. Bấm Xem / sửa JSON để tải nội dung, Format JSON để kiểm tra định dạng và Hoàn tác nếu muốn bỏ bản sửa.</div></details>
       </div>` : '<div class="sr-note">Flow đơn lẻ — không có data file. Debug: dừng trước mỗi step, điều khiển ở màn hình chi tiết.</div>'}`;
 
+    const syncMediaControls=()=>{const allowed=document.getElementById('w-media').checked;for(const id of ['w-trace','w-shot','w-video','w-live'])document.getElementById(id).disabled=!allowed};
+    document.getElementById('w-media').addEventListener('change',syncMediaControls);syncMediaControls();
     el.addEventListener('change', () => ctx.refreshHint());
     const box = document.getElementById('w-data');
     let dataRowId = 0;
@@ -286,6 +293,7 @@
     const read = () => ({
       browser: document.getElementById('w-browser').value,
       trace: document.getElementById('w-trace').value,
+      mediaEvidence:document.getElementById('w-media').checked, screenshot:document.getElementById('w-shot').value, video:document.getElementById('w-video').value,
       timeout: parseInt(document.getElementById('w-timeout').value, 10) || 30000,
       baseUrl: document.getElementById('w-base').value.trim(),
       headed: document.getElementById('w-headed').checked,
@@ -305,13 +313,13 @@
       getBody: (v) => {
         if (draftBlock()) throw Error('Bản JSON đã sửa thuộc đường dẫn cũ. Khôi phục đường dẫn hoặc Hoàn tác trước khi chạy.');
         const c = read();
-        ctx.lsSet('web-cfg:' + suite.id, c);
+        ctx.lsSet('web-cfg:' + suite.id, {...c,mediaEvidence:false,liveView:false});
         const debug = v === 'debug';
         const df = dataFiles();
         for (const d of df) if (d.content !== undefined) JSON.parse(d.content); // báo lỗi JSON sớm
         return {
-          suiteId: suite.id, browser: c.browser, trace: c.trace, timeout: c.timeout, baseUrl: c.baseUrl || undefined,
-          headed: debug ? true : c.headed, liveView: c.liveView, debug,
+          suiteId: suite.id, browser: c.browser, trace: c.mediaEvidence?c.trace:'off', mediaEvidence:c.mediaEvidence,screenshot:c.mediaEvidence?c.screenshot:'off',video:c.mediaEvidence?c.video:'off', timeout: c.timeout, baseUrl: c.baseUrl || undefined,
+          headed: debug ? true : c.headed, liveView: c.mediaEvidence&&c.liveView, debug,
           dataFiles: isSuite && df.length ? df : undefined,
         };
       },
@@ -442,7 +450,7 @@
   function rerunBody(r) {
     const x = r && r.raw;
     if (!x || !x.suiteId) return null;
-    return { suiteId: x.suiteId, browser: x.browser, trace: x.trace, timeout: x.timeout, baseUrl: x.baseUrl, headed: !!x.headed, liveView: !!x.liveView, debug: !!x.debugMode };
+    return { suiteId: x.suiteId, browser: x.browser, trace:'off', screenshot:'off', video:'off', mediaEvidence:false, timeout: x.timeout, baseUrl: x.baseUrl, headed: !!x.headed, liveView:false, debug: !!x.debugMode };
   }
 
   /* ── Record (Playwright codegen) — trang riêng ───────────────────────── */

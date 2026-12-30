@@ -23,6 +23,7 @@ test('Web Studio generic + project branding, real loopback fixture run and repor
   assert.equal((await fetch(base+'/api/data-file?path='+encodeURIComponent('../../fixture.json')+'&suiteId='+encodeURIComponent(item.id))).status,200);
   assert.equal((await fetch(base+'/api/data-file?path='+encodeURIComponent('../../../../etc/passwd')+'&suiteId='+encodeURIComponent(item.id))).status,403);
   assert.equal((await fetch(base+'/api/run',{method:'POST',headers:{Origin:'https://invalid.example','Content-Type':'application/json'},body:JSON.stringify({suiteId:item.id})})).status,403);
+  assert.equal((await fetch(base+'/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({suiteId:item.id,provider:{},initialVars:{private:'fixture'}})})).status,400);
   b=await playwright().chromium.launch({headless:true});const page=await b.newPage({viewport:{width:1440,height:900},colorScheme:'light'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base);await page.locator('.suite-card').first().waitFor();assert.equal(await page.locator('.suite-card').count(),1);assert.match(await page.title(),/Synora Web Studio/);assert.equal(await page.locator('.studio-top-nav').count(),1);
   assert.equal(await page.locator('.suite-owner').count(),1);if(process.env.SYNORA_WEB_VISUAL_OUTPUT){fs.mkdirSync(process.env.SYNORA_WEB_VISUAL_OUTPUT,{recursive:true});await page.screenshot({path:path.join(process.env.SYNORA_WEB_VISUAL_OUTPUT,'web-studio.png')});}

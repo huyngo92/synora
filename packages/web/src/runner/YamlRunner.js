@@ -5,6 +5,7 @@ const path = require('path');
 const { DataLoader } = require('./dataLoader');
 const commands = require('./commands');
 const { runApiBlock } = require('./apiCommands');
+const PRIVATE_FLOW = Symbol('reviewed trusted web invocation');
 
 /**
  * YamlRunner — parses and executes a Maestro-style YAML flow file.
@@ -50,10 +51,12 @@ class YamlRunner {
    * @param {import('playwright-core').BrowserContext} context
    */
   async run(filePath, page, context) {
-    const { frontMatter, steps } = _parseYaml(filePath);
+    const privateFlow = this._opts[PRIVATE_FLOW];
+    const { frontMatter, steps } = privateFlow ? privateFlow.parsed : _parseYaml(filePath);
+    this.stepResults = [];
     const flowDir = path.dirname(filePath);
 
-    const loader = new DataLoader(flowDir);
+    const loader = new DataLoader(flowDir, { allowEnv: !privateFlow });
 
     // Seed suite-level vars first (flow-level data can override specific keys)
     for (const [k, v] of Object.entries(this._initialVars))
@@ -65,6 +68,7 @@ class YamlRunner {
 
     // Load test data files — supports string or array
     const config = loader.get('config') ?? {};
+    if (privateFlow && config.data) throw new Error('Trusted flow data files must be supplied through explicit initialVars');
     if (config.data) {
       const dataEntries = Array.isArray(config.data) ? config.data : [config.data];
       for (const entry of dataEntries) {
@@ -78,21 +82,22 @@ class YamlRunner {
       }
     }
 
-    const opts = { ...this._opts, flowDir };
+    const opts = { ...this._opts, flowDir, quiet: Boolean(privateFlow), signal: privateFlow?.signal };
     let stepIdx = 0;
     const totalSteps = steps.length;
 
     for (const step of steps) {
+      if (opts.signal?.aborted) throw new Error('Trusted flow cancelled');
       stepIdx++;
       const [cmdKey, rawValue] = _parseStep(step);
 
       if (cmdKey === null) {
-        console.warn(`  ⚠️  Step ${stepIdx}: empty or unrecognised step, skipping`);
+        if (!privateFlow) console.warn(`  ⚠️  Step ${stepIdx}: empty or unrecognised step, skipping`);
         continue;
       }
 
       // ── Debug Mode: pause before each step ──────────────────────────────
-      const _dbgPauseFile = process.env.SYNORA_DEBUG_PAUSE_FILE;
+      const _dbgPauseFile = privateFlow ? undefined : process.env.SYNORA_DEBUG_PAUSE_FILE;
       if (_dbgPauseFile && !fs.existsSync(_dbgPauseFile + '.skip')) {
         const preview = typeof rawValue === 'string'
           ? rawValue.substring(0, 120)
@@ -124,15 +129,15 @@ class YamlRunner {
         this.stepResults.push({
           index: stepIdx,
           cmd: cmdKey,
-          preview: _preview(rawValue),
+          ...(privateFlow ? {} : { preview: _preview(rawValue) }),
           status: 'pass',
           durationMs: Date.now() - t0,
         });
-        process.stdout.write('[SYNORA:STEP] ' + JSON.stringify(this.stepResults[this.stepResults.length - 1]) + '\n');
+        if (!privateFlow) process.stdout.write('[SYNORA:STEP] ' + JSON.stringify(this.stepResults[this.stepResults.length - 1]) + '\n');
       } catch (err) {
         let screenshotPath = null;
         try {
-          if (opts.stepScreenshotDir) {
+          if (!privateFlow && opts.stepScreenshotDir) {
             screenshotPath = path.join(opts.stepScreenshotDir, `step${stepIdx}.png`);
             fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
             await page.screenshot({ path: screenshotPath });
@@ -143,15 +148,22 @@ class YamlRunner {
         this.stepResults.push({
           index: stepIdx,
           cmd: cmdKey,
-          preview: _preview(rawValue),
+          ...(privateFlow ? {} : { preview: _preview(rawValue) }),
           status: 'fail',
           durationMs: Date.now() - t0,
-          error: err.message,
-          screenshot: screenshotPath,
+          ...(privateFlow ? {} : { error: err.message, screenshot: screenshotPath }),
         });
-        process.stdout.write('[SYNORA:STEP] ' + JSON.stringify(this.stepResults[this.stepResults.length - 1]) + '\n');
-        throw new Error(`Step ${stepIdx} [${cmdKey}] failed: ${err.message}`);
+        if (!privateFlow) process.stdout.write('[SYNORA:STEP] ' + JSON.stringify(this.stepResults[this.stepResults.length - 1]) + '\n');
+        throw new Error(privateFlow ? 'Trusted web step failed' : `Step ${stepIdx} [${cmdKey}] failed: ${err.message}`);
       }
+    }
+    if (privateFlow) {
+      const captures = Object.create(null);
+      for (const capturePath of privateFlow.capturePaths) {
+        if (!loader.wasCaptured(capturePath) || loader.get(capturePath) === undefined) throw new Error('Approved capture unavailable');
+        captures[capturePath] = loader.get(capturePath);
+      }
+      return captures;
     }
   }
 }
@@ -179,6 +191,8 @@ async function _execSteps(steps, page, context, loader, opts) {
  * "  ↳" for nested steps).
  */
 async function _execOne(cmdKey, rawValue, page, context, loader, opts, label) {
+  if (opts.signal?.aborted) throw new Error('Trusted flow cancelled');
+  if (opts.quiet && ['runIf','call','assertScreenshot','setInputFiles'].includes(cmdKey)) throw new Error('Unsupported trusted flow command');
   if (cmdKey === 'runIf') {
     // runIf:
     //   condition: '"${status}" === "APPROVED"'   # JS expression (${vars} resolved first)
@@ -209,7 +223,7 @@ async function _execOne(cmdKey, rawValue, page, context, loader, opts, label) {
       throw new Error(`runIf condition eval failed: ${evalErr.message} (evaluated: "${condResolved}")`);
     }
 
-    console.log(`  ${condResult ? '✅' : '⏭ '} ${label}: runIf [${condResolved}] → ${condResult}`);
+    if (!opts.quiet) console.log(`  ${condResult ? '✅' : '⏭ '} ${label}: runIf [${condResolved}] → ${condResult}`);
 
     // Step 3: execute the matching branch (nested runIf/loop/capture allowed)
     const branchSteps = condResult
@@ -231,7 +245,7 @@ async function _execOne(cmdKey, rawValue, page, context, loader, opts, label) {
     const arr = loader.get(arrayPath);
     if (!Array.isArray(arr))
       throw new Error(`loop.over "${arrayPath}" is not an array (got ${typeof arr})`);
-    console.log(`  🔁 ${label}: loop over ${arrayPath} (${arr.length} items)`);
+    if (!opts.quiet) console.log(`  🔁 ${label}: loop over ${arrayPath} (${arr.length} items)`);
     for (let loopIdx = 0; loopIdx < arr.length; loopIdx++) {
       loader.set(itemName, arr[loopIdx]);
       loader.set('loop.index', loopIdx);
@@ -243,31 +257,31 @@ async function _execOne(cmdKey, rawValue, page, context, loader, opts, label) {
   if (cmdKey === 'api') {
     const resolved = loader.resolveDeep(rawValue);
     await runApiBlock(resolved, context, loader, opts);
-    console.log(`  ✅ ${label}: api:${resolved.method ?? 'GET'} ${resolved.url}`);
+    if (!opts.quiet) console.log(`  ✅ ${label}: api:${resolved.method ?? 'GET'} ${resolved.url}`);
     return;
   }
 
   if (cmdKey === 'call') {
     const resolved = loader.resolveDeep(rawValue);
     await commands.callHelper(page, context, { value: String(resolved), props: {} }, loader, opts);
-    console.log(`  ✅ ${label}: call: ${resolved}`);
+    if (!opts.quiet) console.log(`  ✅ ${label}: call: ${resolved}`);
     return;
   }
 
   if (cmdKey === 'capture') {
     const resolved = loader.resolveDeep(rawValue);
     await commands.captureVar(page, context, { props: resolved }, loader, opts);
-    console.log(`  ✅ ${label}: capture`);
+    if (!opts.quiet) console.log(`  ✅ ${label}: capture`);
     return;
   }
 
   // Standard web command
-  const handler = commands[cmdKey];
+  const handler = Object.hasOwn(commands, cmdKey) ? commands[cmdKey] : undefined;
   if (!handler)
     throw new Error(`Unknown command: "${cmdKey}"`);
   const resolved = loader.resolveDeep(rawValue);
   await handler(page, context, _normaliseArgs(resolved), loader, opts);
-  console.log(`  ✅ ${label}: ${cmdKey} ${_preview(resolved)}`);
+  if (!opts.quiet) console.log(`  ✅ ${label}: ${cmdKey} ${_preview(resolved)}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +356,7 @@ function _parseBlock(lines, baseIndent) {
     if (colonIdx === -1) { i++; continue; }
 
     const key = stripped.slice(0, colonIdx).trim();
+    if (['__proto__','constructor','prototype'].includes(key)) throw new Error('Unsafe YAML key');
     const rest = stripped.slice(colonIdx + 1).trim();
 
     if (rest === '' || rest.startsWith('#')) {
@@ -461,4 +476,4 @@ function _preview(v) {
   return '';
 }
 
-module.exports = { YamlRunner, parseYamlText };
+module.exports = { YamlRunner, parseYamlText, PRIVATE_FLOW };

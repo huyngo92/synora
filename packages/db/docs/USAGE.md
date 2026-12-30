@@ -69,3 +69,5 @@ A conservative read-only guard is enabled by default. To author write SQL, mark 
 One active suite is supported per Studio. Sequential execution protects shared test fixtures from racing with other suites. A queued run can be cancelled immediately; an active run stops at the next safe SQL boundary. The runner manages transactions per script and attempts rollback on failure; database-specific DDL and cross-database behavior are not universally atomic. Avoid unreviewed stored procedures and explicit transaction control. Use reviewed static SQL, not arbitrary generated queries.
 
 If a driver or connection is unavailable, inspect local driver installation and secure env setup. If reports are missing, verify the local browser for PDF and pinned Allure CLI for Allure 3. Do not copy unredacted database result output, environment files, or credentials into issue reports.
+
+For explicitly reviewed owner-local orchestration, see [Database providers](PROVIDERS.md). The programmatic trusted path is not exposed in Studio or MCP.

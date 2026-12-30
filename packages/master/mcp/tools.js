@@ -59,6 +59,7 @@ function analyze(text){
   if(!plain(s)){errors.push('Step '+(i+1)+' must be an object');continue;}
   const id=s.id;
   if(typeof id!=='string'||!stepid.test(id)||reserved.has(id.toLowerCase())||ids.has(id)){errors.push('Step '+(i+1)+' requires a unique safe id');continue;}
+  if(own(s,'provider')){errors.push('Named providers require the trusted programmatic API');continue;}
   if(!allowed.has(s.tool)){errors.push('Step '+id+': unsupported tool');continue;}
   if(s.with!==undefined&&!plain(s.with)){errors.push('Step '+id+': with must be an object');continue;}
   if(s.outputs!==undefined&&!plain(s.outputs)){errors.push('Step '+id+': outputs must be an object');continue;}

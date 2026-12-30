@@ -131,6 +131,12 @@ test('Planned is offline; Approved standing policy records exact PASS automatica
   const {tools}=await approved.listTools();
   assert.ok(!tools.some(x=>/_(write|save|create)_/.test(x.name)));
   for(const e of engines)assert.ok(tools.some(x=>x.name===e+'_trial_and_record'));
+  for(const field of ['provider','providerModule','onRawResult','privateAdapters']){
+   const denied=await approved.callTool({name:'master_trial_and_record',arguments:{draft:{file:'injected.yml',text:yaml,[field]:'./private.cjs'}}});
+   assert.equal(denied.isError,true);
+  }
+  assert.equal(unpack(await approved.callTool({name:'ai_control_status',arguments:{}})).attempts,0);
+  assert.equal(fs.existsSync(path.join(root,'master','scenarios','injected.yml')),false);
   const pass=unpack(await approved.callTool({name:'master_trial_and_record',arguments:{draft:{file:'approved.yml',text:yaml}}}));
   assert.equal(pass.status,'PASS');assert.equal(pass.saved,true);assert.equal(pass.trialId,undefined);
   assert.equal(fs.readFileSync(path.join(root,'master','scenarios','approved.yml'),'utf8'),yaml);
@@ -138,4 +144,20 @@ test('Planned is offline; Approved standing policy records exact PASS automatica
   assert.equal(fail.saved,false);assert.equal(fs.existsSync(path.join(root,'master','scenarios','blocked.yml')),false);
   assert.equal(unpack(await approved.callTool({name:'ai_control_status',arguments:{}})).mode,'approved');
  }finally{await approved.close()}
+});
+
+test('trial provider summary strips unknown strings/numbers and raw context, policy cannot declare local providers',async t=>{
+ const root=project(t),policy=pfile(root,{master:{enabled:true}});
+ await assert.rejects(createGateway({project:root,tool:'master',mode:'approved',policyFile:policy,provider:{version:1}}),/Unknown gateway option/);
+ const control=createController({root,policyFile:policy});
+ const result=await control.run({engine:'master',projectRoot:path.join(root,'master'),writer:{name:'master_save_workflow',validate:()=>true,handler:()=>({saved:true})},
+  draft:{file:'demo.yml',text:yaml},provider:async()=>({status:'PASS',verification:'isolated-runtime',summary:{reason:'RAW_TOKEN_SECRET',scope:'master-local-set-wait-only',stepsCompleted:1,customerId:987654321,accessToken:'ABCDEF0123456789',rawRows:[{sample:'PRIVATE'}]}})});
+ assert.equal(result.canCommit,true);
+ assert.deepEqual(result.summary,{stepsCompleted:1,scope:'master-local-set-wait-only',reason:'UNCLASSIFIED_PROVIDER_RESULT'});
+ assert.doesNotMatch(JSON.stringify(result),/RAW_TOKEN_SECRET|987654321|ABCDEF0123456789|PRIVATE/);
+ const prior=JSON.parse(fs.readFileSync(policy,'utf8'));
+ for(const key of ['provider','providerModule','onRawResult','responseProvider','resolveAccount']){
+  fs.writeFileSync(policy,JSON.stringify({...prior,engines:{master:{enabled:true,[key]:'./private.cjs'}}}));
+  assert.throws(()=>createController({root,policyFile:policy}),/AI control policy rejected/);
+ }
 });

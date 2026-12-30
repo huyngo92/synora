@@ -262,7 +262,7 @@ const toolParam = (req: Request): ToolId => {
   return id;
 };
 
-app.get('/health', (_req, res) => { res.json({ ok: true, version: '1.0.1' }); });
+app.get('/health', (_req, res) => { res.json({ ok: true, version: '1.0.2' }); });
 
 // All Full Access routes are denied unless the shared operator-local policy
 // guard authenticates the private AI token and exact Studio/project identity.

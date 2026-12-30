@@ -37,6 +37,7 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:studios
+      - run: npm run test:providers
       - run: npm run test:release-version
       - name: Scan source and pack exact release tarballs
         env:

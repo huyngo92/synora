@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -32,7 +32,7 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@synora-test/core": "1.0.1",
+    "@synora-test/core": "1.0.2",
     "playwright": "1.58.2"
   },
   "scripts": {

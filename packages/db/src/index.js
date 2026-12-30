@@ -1,1 +1,1 @@
-module.exports={...require('./engine'),...require('./project'),studio:(...args)=>require('./studio').studio(...args)};
+module.exports={...require('./engine'),...require('./project'),...require('./trusted'),studio:(...args)=>require('./studio').studio(...args)};

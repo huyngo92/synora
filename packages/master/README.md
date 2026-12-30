@@ -15,6 +15,7 @@ Open http://127.0.0.1:7736. Connect running test studios in `synora.master.json`
 
 - [Configuration and workflow guide](docs/MASTER_GUIDE.md)
 - [MCP authoring guide](docs/MCP_GUIDE.md)
+- [Trusted project-local provider API](docs/PROVIDERS.md)
 - [Project manifest example](examples/synora.master.json)
 
 Use the CLI for repeatable automation: `npx synora-master run smoke.yml --project .`.

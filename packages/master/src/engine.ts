@@ -127,6 +127,7 @@ export function buildPlan(
     if (reservedContextKey(String(id))) errors.push('Reserved step ID');
     if (seenIds.has(id)) errors.push(`Trùng id step "${id}"`);
     seenIds.add(id);
+    if (Object.hasOwn(step ?? {}, 'provider')) errors.push('Named providers require the trusted programmatic API');
     if (step?.tool === 'shell' && step.enabled !== false) errors.push('Shell steps are unsupported');
     if (!ALL_TOOLS.includes(step?.tool)) errors.push(`Step "${id}": tool "${step?.tool}" không hợp lệ (${ALL_TOOLS.join('/')})`);
 

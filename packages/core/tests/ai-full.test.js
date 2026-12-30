@@ -22,3 +22,19 @@ test('Full Studio policy independently enforces binding, private file, token, en
  fs.writeFileSync(filename,JSON.stringify({...policy,maxRuns:101}));assert.throws(()=>verifyAiFullPermission(input));
  fs.unlinkSync(filename);assert.throws(()=>verifyAiFullPermission(input));
 });
+
+test('native Full guard rejects JSON provider options even with an otherwise valid owner policy',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-core-private-boundary-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const filename=path.join(root,'synora.full.local.json'),token='f'.repeat(64);
+ const prior=process.env.SYNORA_AI_FULL_POLICY;process.env.SYNORA_AI_FULL_POLICY=filename;
+ t.after(()=>{if(prior===undefined)delete process.env.SYNORA_AI_FULL_POLICY;else process.env.SYNORA_AI_FULL_POLICY=prior;});
+ const policy={version:1,projectRoot:root,environment:'qa',approvedTestEnvironment:true,fullAccessApproved:true,allConfiguredTargetsAreTest:true,
+  engines:{api:{enabled:true,studioOrigin:'http://127.0.0.1:17733',environment:'qa-test',aiToken:token}}};
+ const input={engine:'api',projectRoot:root,port:17733,token};
+ fs.writeFileSync(filename,JSON.stringify(policy),{mode:0o600});assert.ok(verifyAiFullPermission(input));
+ for(const key of ['providerModule','responseProvider','reportAdapter','onRawResult']){
+  fs.writeFileSync(filename,JSON.stringify({...policy,engines:{api:{...policy.engines.api,[key]:'./private.cjs'}}}));
+  assert.throws(()=>verifyAiFullPermission(input),/Full Access not authorized/);
+ }
+});

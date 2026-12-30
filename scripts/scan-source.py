@@ -10,7 +10,7 @@ patterns=json.loads(raw).get('patterns')
 if not isinstance(patterns,list) or not patterns or len(patterns)>200 or any(not isinstance(x,str) or len(x)>200 for x in patterns):raise SystemExit('Invalid denylist')
 deny=[re.compile(x,re.I) for x in patterns]
 secret=re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bnpm_[A-Za-z0-9]{30,}\b|\bAKIA[A-Z0-9]{16}\b')
-forbidden=re.compile(r'(^|/)(?:\.git(?:/|$)|\.env(?:\.|$)|\.npmrc$|\.local(?:/|$)|node_modules(?:/|$)|test-results(?:/|$)|coverage(?:/|$)|artifacts(?:/|$)|.*\.local\.[^/]+$)|\.(?:tgz|xlsx|pem|key|log)$',re.I)
+forbidden=re.compile(r'(^|/)(?:\.git(?:/|$)|\.env(?:\.|$)|\.npmrc$|\.local(?:/|$)|node_modules(?:/|$)|test-results(?:/|$)|allure-results(?:/|$)|allure-report(?:/|$)|playwright-report(?:/|$)|\.synora-evidence(?:/|$)|coverage(?:/|$)|artifacts(?:/|$)|.*\.local\.[^/]+$)|\.(?:tgz|xlsx|pem|key|log|webm|mp4|zip)$',re.I)
 staged='--staged' in sys.argv
 if staged:
   paths=subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().split('\0')
@@ -27,7 +27,7 @@ issues=[];count=0
 for rel in paths:
     if not rel:continue
     p=root/rel
-    if (rel.startswith('reports/') or forbidden.search(rel)) or p.is_symlink() or any(x.search(rel) for x in deny):issues.append(rel);continue
+    if (rel.startswith('reports/') or forbidden.search(rel) or re.search(r'(?:-attachment\.png$|(?:^|/)case-[a-f0-9]{32}\.png$|(?:^|/)allure\.html$)',rel,re.I)) or p.is_symlink() or any(x.search(rel) for x in deny):issues.append(rel);continue
     if not p.is_file():continue
     raw=subprocess.check_output(['git','show',':'+rel],cwd=root) if staged else p.read_bytes()
     if p.suffix.lower() not in {'.png','.jpg','.jpeg','.woff2','.woff','.ttf','.ico'}:

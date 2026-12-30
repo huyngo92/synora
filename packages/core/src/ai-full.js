@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {hasLocalProviderOption}=require('./local-provider');
 const engines=new Set(['api','web','db','mobile','master']);
 const testEnvs=new Set(['synthetic','sandbox','dev','sit','qa','uat']);
 const tokenPattern=/^[a-f0-9]{64}$/;
@@ -29,7 +30,7 @@ function verifyAiFullPermission({engine,projectRoot,port,token}){
     (policy.projectRoot!==root&&path.join(policy.projectRoot,engine)!==root)||
     !testEnvs.has(policy.environment)||policy.approvedTestEnvironment!==true||policy.fullAccessApproved!==true||policy.allConfiguredTargetsAreTest!==true||
     (policy.maxRuns!==undefined&&(!Number.isInteger(policy.maxRuns)||policy.maxRuns<1||policy.maxRuns>100))||
-    !object(policy.engines)||Object.keys(policy.engines).some(k=>!engines.has(k)||!object(policy.engines[k])))deny();
+    !object(policy.engines)||Object.keys(policy.engines).some(k=>!engines.has(k)||!object(policy.engines[k])||hasLocalProviderOption(policy.engines[k])))deny();
  const p=policy.engines[engine];
  if(!object(p)||p.enabled!==true||p.studioOrigin!=='http://127.0.0.1:'+port||
     typeof p.environment!=='string'||p.environment.length>80||

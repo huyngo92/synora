@@ -10,10 +10,10 @@ import {Report,Summary,Status} from '../reports/report';
 import {prepare} from './prepare';
 import {matrixResources} from '../session/lease';
 import {AppiumServerError} from '../platform/appium-server';
-import {resolveSuiteAccount,AccountDependencies} from '../auth/user-catalog';
-import {suiteAuthProfile} from '../auth/suite-auth';
+import type {AccountDependencies} from '../auth/user-catalog';
+import {MobileProvider,providerState,resolveProviderDataset,resolveProviderAccount,resolveProviderAuth} from '../provider';
 import {ProgressSink,createProgressPlan,emitProgress,progressResult,now,terminalProgress} from './progress';
-export interface SuiteOptions {selectedUser?:string;selectedCaseIds?:string[];expectedSuiteFingerprint?:string;caseEvidence?:boolean;onProgress?:ProgressSink;device?:string;devices?:string[];env?:string;dataset?:string;data?:Vars;signal?:AbortSignal;onEvent?:(s:string)=>void;onSession?:(device:string,active:boolean,tag?:string)=>void;runId?:string;parallelLimit?:number;withServers?:(profiles:Profile[],run:()=>Promise<void>)=>Promise<void>}
+export interface SuiteOptions {provider?:MobileProvider;selectedUser?:string;selectedCaseIds?:string[];expectedSuiteFingerprint?:string;caseEvidence?:boolean;onProgress?:ProgressSink;device?:string;devices?:string[];env?:string;dataset?:string;data?:Vars;signal?:AbortSignal;onEvent?:(s:string)=>void;onSession?:(device:string,active:boolean,tag?:string)=>void;runId?:string;parallelLimit?:number;withServers?:(profiles:Profile[],run:()=>Promise<void>)=>Promise<void>}
 interface SuiteDependencies {profile:(name:string)=>Profile;environment:(name?:string)=>Vars;catalog:()=>Catalog;dataset?:typeof datasetValues;authProfile?:(name:string)=>Vars;accountCatalog?:AccountDependencies['catalog'];run:(opts:RunOptions)=>Promise<Summary>}
 type SuiteJob=RunOptions&{phase?:'setup'|'teardown';prepared:ReturnType<typeof prepare>};
 const defaults:SuiteDependencies={profile,environment,catalog:loadCatalog,run:runFlow};
@@ -56,7 +56,7 @@ export function suiteCaseDescriptors(file:string,suite=loadSuite(file)):SuiteCas
 }
 // Resolve and validate the entire matrix before any driver session starts.
 export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependencies=defaults){
-  const path=suitePath(file),suite=loadSuite(path);
+  const owner=providerState(opts.provider);const path=suitePath(file),suite=loadSuite(path,opts.provider);
   const {env,dataset,devices:selected}=suiteSelection(suite,opts);
   const entries=suiteEntries(path,suite);
   // Inactive suites can be validated offline by existing CLI/tests, but never executed.
@@ -66,42 +66,60 @@ export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependen
   const chosen=enabled.filter(x=>!explicit||explicit.includes(x.descriptor.id));
   if(!chosen.length)throw new Error('Select at least one enabled suite case');
   const selectedCaseIds=chosen.map(x=>x.descriptor.id);
-  const catalog=deps.catalog(),base=deps.environment(env),getDataset=deps.dataset??datasetValues;
+  const catalog=deps.catalog(),base=deps.environment(env);
+  const getDataset=owner?.resolveDataset?(environment:string|undefined,id:string)=>resolveProviderDataset(opts.provider!,environment,id):deps.dataset??datasetValues;
   const data=new Map<string,Vars>();
   const choose=(id:string|undefined)=>{if(!id)return {};if(!data.has(id))data.set(id,businessData(base,getDataset(env,id)));return data.get(id)!;};
   choose(dataset);
   const runData=businessData(base,opts.data);
   // Bind exactly the selected dataset(s) to the selected catalog user before any profile/device acquisition.
   for(const x of chosen)choose(x.item.dataset??dataset);
-  if(suite.config.account||suite.lifecycle?.authProfile)throw new Error('Project-specific authentication is unsupported');
-  const selectedAccount=suite.config.account?resolveSuiteAccount(suite,opts.selectedUser,data,{catalog:deps.accountCatalog,dataset:getDataset}):undefined;
-  const auth=selectedAccount?.values??(suite.lifecycle?.authProfile?(deps.authProfile??suiteAuthProfile)(suite.lifecycle.authProfile):undefined);
+  if((suite.config.account||suite.lifecycle?.authProfile)&&!env)throw new Error('Project authentication requires an environment');
+  const selectedAccount=suite.config.account?resolveProviderAccount(opts.provider!,{
+    environment:env!,account:suite.config.account,requestedUser:opts.selectedUser,authProfile:suite.lifecycle?.authProfile,
+    datasets:[...data].map(([id,values])=>({id,values}))
+  }):undefined;
+  const profileAuth=suite.lifecycle?.authProfile&&owner?.resolveAuthProfile?resolveProviderAuth(opts.provider!,{environment:env!,authProfile:suite.lifecycle.authProfile,accountId:selectedAccount?.id}):undefined;
+  const overlap=(left:Vars|undefined,right:Vars|undefined)=>Object.keys(left??{}).some(key=>Object.hasOwn(right??{},key));
+  if(overlap(selectedAccount?.values,profileAuth))throw new Error('Conflicting account and authentication provider values');
+  const auth={...selectedAccount?.values,...profileAuth};
+  if(owner){
+    if(overlap(auth,base)||overlap(auth,runData)||[...data.values()].some(v=>overlap(auth,v)||overlap(runData,v)))throw new Error('Provider-bound data cannot be overridden');
+    for(const {item} of chosen){const values=choose(item.dataset??dataset);if(overlap(item.data,auth)||overlap(item.data,values))throw new Error('Provider-bound data cannot be overridden');}
+  }
   const selectedProfiles=selected.map(device=>({device,p:deps.profile(device)}));
   matrixResources(selectedProfiles.map(x=>x.p));
+  function applyBoundaries(jobs:SuiteJob[]):SuiteJob[]{
+    if(owner)for(let i=0;i<jobs.length;i++){
+      const job=jobs[i];
+      job.providerBoundary={restartBefore:i===0,stopAfter:i===jobs.length-1,stopOnFailure:job.phase==='setup'||(suite.config.failFast&&!job.phase&&!suite.lifecycle)||i===jobs.length-1};
+    }
+    return jobs;
+  }
   const jobs=selectedProfiles.map(({device,p}):SuiteJob[]=>{
     const suiteSession=suite.lifecycle?.authProfile?{authProfile:suite.lifecycle.authProfile,credentialSubmitted:false,established:false}:undefined;
     const cases:SuiteJob[]=chosen.map(({group,item,target:file})=>{
       const selectedDataset=item.dataset??dataset;
       const values={...base,...choose(selectedDataset),...businessData(base,item.data),...runData,...auth};
-      const prepared=prepare(file,p,values,catalog);
-      if(selectedDataset||auth){prepared.sensitive=true;prepared.allowEvidence=false;}
-      return {file,device,profile:p,values,catalog,prepared,environment:env,dataset:selectedDataset,group,suiteSession};
+      const prepared=prepare(file,p,values,catalog,true,opts.provider);
+      if(selectedDataset||owner){prepared.sensitive=true;prepared.allowEvidence=false;}
+      return {provider:opts.provider,file,device,profile:p,values,catalog,prepared,environment:env,dataset:selectedDataset,group,suiteSession};
     });
-    if(!suite.lifecycle)return cases;
+    if(!suite.lifecycle)return applyBoundaries(cases);
     const hook=(phase:'setup'|'teardown'):SuiteJob=>{
       const file=resolveSuiteFlow(path,suite.lifecycle![phase].file),values={...base,...choose(dataset),...runData,...auth};
-      const prepared=prepare(file,p,values,catalog);if(dataset||auth){prepared.sensitive=true;prepared.allowEvidence=false;}
-      return {file,device,profile:p,values,catalog,prepared,environment:env,dataset,group:phase==='setup'?'Suite setup':'Suite teardown',phase,suiteSession};
+      const prepared=prepare(file,p,values,catalog,true,opts.provider);if(dataset||owner){prepared.sensitive=true;prepared.allowEvidence=false;}
+      return {provider:opts.provider,file,device,profile:p,values,catalog,prepared,environment:env,dataset,group:phase==='setup'?'Suite setup':'Suite teardown',phase,suiteSession};
     };
-    return [hook('setup'),...cases,hook('teardown')];
+    return applyBoundaries([hook('setup'),...cases,hook('teardown')]);
   });
-  const fingerprint=createHash('sha256').update(JSON.stringify([suite.config,suite.lifecycle,selectedAccount?.id,selectedAccount?.values,selectedAccount?.bindingFingerprint,selectedAccount?[...data]:undefined,chosen.map(x=>[x.descriptor.id,x.group,x.item]),jobs.map(j=>j.map(x=>[x.prepared.id,x.prepared.sourceHash,x.dataset,x.phase]))])).digest('hex');
+  const fingerprint=createHash('sha256').update(JSON.stringify([suite.config,suite.lifecycle,selectedAccount?.id,selectedAccount?.bindingFingerprint,owner?[...data]:undefined,chosen.map(x=>[x.descriptor.id,x.group,x.item]),jobs.map(j=>j.map(x=>[x.prepared.id,x.prepared.sourceHash,x.dataset,x.phase]))])).digest('hex');
   if(opts.expectedSuiteFingerprint&&opts.expectedSuiteFingerprint!==fingerprint)throw new Error('Suite plan changed after submission; select cases again');
   return {suite,jobs,environment:env,dataset,selectedCaseIds,selectedUser:selectedAccount?.id,fingerprint};
 }
 export function suiteProgressPlan(jobs:SuiteJob[][]){return jobs.flatMap((job,deviceIndex)=>job.map((flow,flowIndex)=>createProgressPlan({device:flow.device,platform:flow.profile.platform,key:`${deviceIndex+1}.${flowIndex+1}`,ordinal:flowIndex+1,total:job.length,prepared:flow.prepared,group:flow.group,phase:flow.phase})));}
 export async function runSuite(file:string,opts:SuiteOptions={},deps:SuiteDependencies=defaults){
-  const path=suitePath(file),suite=loadSuite(path);
+  providerState(opts.provider);const path=suitePath(file),suite=loadSuite(path,opts.provider);
   if(!suite.active)throw new Error('Suite inactive; validate on real devices before enabling');
   const aggregate:Summary={runId:opts.runId??randomUUID(),name:suite.name,manualPlan:suite.manualPlan,flowId:'suite',device:opts.device??'matrix',status:'running',startedAt:new Date().toISOString(),sourceHash:'',steps:[]};
   const report=new Report(aggregate);const summaries:Summary[]=[];const matrix=new Map<string,Summary>();
@@ -113,33 +131,34 @@ export async function runSuite(file:string,opts:SuiteOptions={},deps:SuiteDepend
     progress({kind:'plan',cases:suiteProgressPlan(jobs)});
     const indexed=jobs.map((job,deviceIndex)=>job.map((flow,flowIndex)=>({flow,deviceIndex,flowIndex})));
     const finished:Array<{deviceIndex:number;flowIndex:number;result:Summary}>=[];
-    for(const item of indexed.flat()){const t=new Date().toISOString();matrix.set(item.deviceIndex+':'+item.flowIndex,{runId:randomUUID(),suiteRunId:aggregate.runId,suiteCaseKey:((item.deviceIndex+1)+'.'+(item.flowIndex+1)),name:item.flow.prepared.name,manual:item.flow.prepared.manual,flowId:item.flow.prepared.id,device:item.flow.device,platform:item.flow.profile.platform,environment:item.flow.environment,dataset:item.flow.dataset,group:item.flow.group,plannedSteps:item.flow.prepared.steps.length,failureCategory:'cancelled',status:'cancelled',startedAt:t,endedAt:t,sourceHash:'',steps:[]});}
+    for(const item of indexed.flat()){const t=new Date().toISOString();matrix.set(item.deviceIndex+':'+item.flowIndex,{runId:randomUUID(),suiteRunId:aggregate.runId,phase:item.flow.phase,suiteCaseKey:((item.deviceIndex+1)+'.'+(item.flowIndex+1)),name:item.flow.prepared.name,manual:item.flow.prepared.manual,flowId:item.flow.prepared.id,device:item.flow.device,platform:item.flow.profile.platform,environment:item.flow.environment,dataset:item.flow.dataset,group:item.flow.group,plannedSteps:item.flow.prepared.steps.length,failureCategory:'cancelled',status:'cancelled',startedAt:t,endedAt:t,sourceHash:'',steps:[]});}
     type Indexed=typeof indexed[number][number];
     async function runItem(item:Indexed):Promise<Summary>{
       let result:Summary;
       const progressKey=`${item.deviceIndex+1}.${item.flowIndex+1}`;progress({kind:'case-start',key:progressKey,at:now()});
       try{result=await deps.run({...item.flow,runId:matrix.get(item.deviceIndex+':'+item.flowIndex)!.runId,suiteRunId:aggregate.runId,suiteCaseKey:progressKey,caseEvidence:!item.flow.phase&&opts.caseEvidence,progressKey,onProgress:opts.onProgress,signal:opts.signal,onSession:(active,tag)=>opts.onSession?.(item.flow.device,active,tag),onEvent:msg=>emit('['+(item.deviceIndex+1)+'.'+(item.flowIndex+1)+'] '+msg)});}
       catch{result={runId:randomUUID(),name:item.flow.prepared.name,manual:item.flow.prepared.manual,flowId:item.flow.prepared.id,device:item.flow.device,group:item.flow.group,platform:item.flow.profile.platform,environment:item.flow.environment,dataset:item.flow.dataset,failureCategory:'execution',status:'error',startedAt:new Date().toISOString(),sourceHash:'',steps:[],error:'Flow infrastructure error'};}
-      result.suiteRunId=aggregate.runId;result.suiteCaseKey=progressKey;result.manual??=item.flow.prepared.manual;result.group??=item.flow.group;result.plannedSteps??=item.flow.prepared.steps.length;
+      result.phase=item.flow.phase;result.suiteRunId=aggregate.runId;result.suiteCaseKey=progressKey;result.manual??=item.flow.prepared.manual;result.group??=item.flow.group;result.plannedSteps??=item.flow.prepared.steps.length;
       finished.push({...item,result});matrix.set(item.deviceIndex+':'+item.flowIndex,result);progress(progressResult(progressKey,result));
       return result;
     }
     async function worker(){
       while(index<indexed.length&&!halted&&!opts.signal?.aborted){
         const job=indexed[index++],setup=job.find(i=>i.flow.phase==='setup'),teardown=job.find(i=>i.flow.phase==='teardown');
-        let setupPassed=!setup;
+        let setupPassed=!setup,laneUncertain=false;
         try{
-          if(setup){const result=await runItem(setup);setupPassed=result.status==='passed';if(!setupPassed){if(suite.config.failFast)halted=true;continue;}}
+          if(setup){const result=await runItem(setup);laneUncertain=result.sessionLifecycle?.uncertain===true||result.sessionLifecycle?.appRestarted===false;setupPassed=result.status==='passed'&&!laneUncertain;if(!setupPassed){if(suite.config.failFast)halted=true;continue;}}
           for(const item of job){
             if(item.flow.phase)continue;
             if(halted||opts.signal?.aborted)break;
             const result=await runItem(item);
+            if(result.sessionLifecycle?.uncertain||result.sessionLifecycle?.appRestarted===false){laneUncertain=true;if(suite.config.failFast)halted=true;break;}
             if(suite.config.failFast&&result.status!=='passed'){halted=true;break;}
           }
         }finally{
           // Logout only after successful setup for this exact device/account; assertion failures do not suppress cleanup.
           // Explicit cancellation/failed setup must never launch new UI actions.
-          if(teardown&&setupPassed&&!opts.signal?.aborted){const result=await runItem(teardown);if(suite.config.failFast&&result.status!=='passed')halted=true;}
+          if(teardown&&setupPassed&&!laneUncertain&&!opts.signal?.aborted){const result=await runItem(teardown);if(suite.config.failFast&&result.status!=='passed')halted=true;}
         }
       }
     }

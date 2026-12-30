@@ -36,7 +36,7 @@ npm run studio:web
 
 Add AI-assisted authoring via `@synora-test/mcp`. Local MCP is read-only by default; opt into writing reviewed test assets. See the [client setup](packages/mcp/docs/usage.md) and the opt-in [AI Test & Record controls](packages/mcp/docs/ai-test-record.md), plus [Planned, Approved and Full Access modes](packages/mcp/docs/ai-modes.md).
 
-[Project structure](docs/structure.md) · [Configuration](docs/configuration.md) · [Studio launch](docs/studios.md) · [GitHub/npm release](docs/release.md)
+[Allure evidence and trace](docs/evidence.md) · [Project-local providers](docs/providers.md) · [Project structure](docs/structure.md) · [Configuration](docs/configuration.md) · [Studio launch](docs/studios.md) · [GitHub/npm release](docs/release.md)
 
 Keep credentials, environments and organization-specific data in your own test project. Local release candidates until published.
 

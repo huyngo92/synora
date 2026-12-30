@@ -27,6 +27,10 @@
 ---
 
 
+## Owner-local programmatic context
+
+For an explicitly reviewed flow with in-memory context export to another approved stage, use the [trusted Web provider](provider.md). This path is separate from CLI, Studio and AI/MCP authoring.
+
 ## Project layout and Studio
 
 Use a separate consumer directory rather than putting your test data into the package source:
@@ -157,8 +161,10 @@ synora-web run flows/ -p 3
 | `--timeout <ms>` | `30000` | Timeout mỗi action (ms) |
 | `--base-url <url>` | — | Ghi đè `config.baseUrl` trong tất cả flow |
 | `--parallel <n>` / `-p <n>` | `1` | Số flow chạy đồng thời |
-| `--trace <mode>` | off | `on` / `retain-on-failure` |
-| `--screenshot <mode>` | `only-on-failure` | `on` / `off` / `only-on-failure` |
+| `--allow-media-evidence` | off | Quyền lưu media cục bộ, chỉ bật với flow/dữ liệu đã review |
+| `--trace <mode>` | off | `on` / `retain-on-failure` (cần opt-in) |
+| `--screenshot <mode>` | off | `on` / `off` / `only-on-failure` (cần opt-in) |
+| `--video <mode>` | off | `on` / `retain-on-failure` (flow độc lập, cần opt-in) |
 | `--output-dir <dir>` | `test-results` | Thư mục lưu kết quả |
 | `--no-report` | — | Bỏ qua file HTML/JSON report |
 
@@ -500,16 +506,16 @@ Mỗi flow chạy trong **browser context độc lập** — không chia sẻ co
 
 ## 12. Reports — HTML, JSON, Trace, Screenshot
 
-Mặc định sau mỗi lần `synora-web run`, kết quả được lưu vào thư mục `test-results/`:
+Khi dùng `--custom-report` hoặc chạy suite, báo cáo HTML/JSON lưu trong `test-results/`. Media mặc định tắt; xem [Local Web evidence](EVIDENCE.md) trước khi bật.
 
 ```
 test-results/
 ├── report.html          ← mở bằng trình duyệt
 ├── report.json          ← dữ liệu thô
-├── screenshots/
-│   └── flows_login-admin.png
-└── traces/
-    └── flows_login-admin.zip
+└── evidence/           ← chỉ khi bật riêng
+    ├── case-<id>.png
+    ├── case-<id>.webm
+    └── case-<id>.zip
 ```
 
 ### report.html — giao diện Synora
@@ -555,8 +561,8 @@ Giao diện lấy từ tài nguyên dùng chung của `@synora-test/studio`. Bra
       "passed": false,
       "duration": 5100,
       "error": "Timeout 30000ms exceeded waiting for locator...",
-      "screenshot": "screenshots/flows_checkout.png",
-      "traceFile": "traces/flows_checkout.zip"
+      "screenshot": "evidence/case-<id>.png",
+      "traceFile": "evidence/case-<id>.zip"
     }
   ]
 }
@@ -566,13 +572,13 @@ Giao diện lấy từ tài nguyên dùng chung của `@synora-test/studio`. Bra
 
 ```bash
 # Trace: chỉ lưu khi fail
-synora-web run flows/ --trace retain-on-failure
+synora-web run flows/synthetic/ --allow-media-evidence --trace retain-on-failure
 
 # Trace: luôn lưu
-synora-web run flows/ --trace on
+synora-web run flows/synthetic/ --allow-media-evidence --trace on
 
 # Screenshot: luôn chụp (kể cả khi pass)
-synora-web run flows/ --screenshot on
+synora-web run flows/synthetic/ --allow-media-evidence --screenshot on --video on
 
 # Tắt screenshot
 synora-web run flows/ --screenshot off
@@ -584,14 +590,15 @@ synora-web run flows/ --output-dir my-results
 synora-web run flows/ --no-report
 
 # Xem trace sau khi chạy
-synora-web show-trace test-results/traces/flows_login-admin.zip
+synora-web show-trace test-results/evidence/case-<id>.zip
 ```
 
 ### Hành vi mặc định
 
 |  | Khi pass | Khi fail |
 |--|----------|----------|
-| Screenshot | ❌ | ✅ lưu PNG |
+| Screenshot | ❌ | ❌ (cần opt-in) |
+| Video | ❌ | ❌ (cần opt-in, flow độc lập) |
 | Trace | ❌ | ❌ (cần `--trace`) |
 | HTML Report | ✅ | ✅ |
 | JSON Report | ✅ | ✅ |
@@ -772,7 +779,7 @@ synora-web suite suites/regression.yaml
 
 # Override một số option
 synora-web suite suites/regression.yaml --headed --slow 200
-synora-web suite suites/regression.yaml --base-url https://prod.synora --trace on
+synora-web suite suites/synthetic.yaml --base-url https://staging.example.com --allow-media-evidence --trace on
 synora-web suite suites/regression.yaml --output-dir ci-results
 ```
 

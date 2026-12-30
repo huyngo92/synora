@@ -7,10 +7,12 @@ const {createAiFullGuard}=require('@synora-test/core/ai-full');
 const {mountStudio,renderPdf}=require('@synora-test/studio');
 const allure=require('@synora-test/core/allure');
 const M=require('./model'),R=require('./report');
+const {runCollection,discoverCollections}=require('./run');
 const ID=/^[a-f0-9-]{36}$/;
 // An optional Excel adapter is a trusted, programmatic local host extension. It receives
 // the normalized report only, never a raw Bruno report or secret environment values.
-function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,reportAdapter}={}){
+function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,reportAdapter,responseProvider}={}){
+  if(responseProvider!==undefined)throw Error('Raw responses require the owner-local runCollection API');
   if(reportAdapter!==undefined&&typeof reportAdapter?.excel!=='function')throw Error('Invalid local report adapter');
   project=fs.realpathSync(project);M.safe(project,project,'dir');
   const brand=readBranding(project);if(brand.footer==='Synora Web Studio')brand.footer='Synora API Studio';
@@ -123,6 +125,7 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
     return {...body};
   }
   function enqueue(q,r,aiFull=false){
+    if(q.body&&['responseProvider','reportAdapter','capture','requestPaths','includeHeaders','rawResponse'].some(k=>Object.hasOwn(q.body,k)))return r.status(400).json({error:'Owner-local providers are not available over HTTP'});
     let cfg;try{cfg=aiFull?aiConfig(q.body,q.aiFullPolicy):q.body||{}}catch{return r.status(400).json({error:'Invalid API Full execution arguments'})}
     const c=M.listCollections(project).find(x=>x.id===cfg.collectionId);
     if(!c)return r.status(404).json({error:'Collection not found'});
@@ -157,4 +160,4 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
   app.use((err,_q,r,_next)=>r.status(err.status===400?400:500).json({error:'Request could not be completed'}));
   return {app,runs,results,project};
 }
-module.exports={makeServer};
+module.exports={makeServer,runCollection,discoverCollections};

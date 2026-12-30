@@ -59,7 +59,7 @@ async function runApiBlock(apiBlock, context, loader, opts) {
     headers['Content-Type'] = contentType;
 
   // ---- Request -----------------------------------------------------------
-  const requestOptions = { method, headers };
+  const requestOptions = { method, headers, ...(opts?.quiet ? { timeout: opts.timeout, maxRedirects: 0 } : {}) };
   if (postData)
     requestOptions.data = postData;
 
@@ -74,7 +74,7 @@ async function runApiBlock(apiBlock, context, loader, opts) {
     responseBody = await response.text();
   }
 
-  console.log(`     🌐 ${method} ${url} → ${response.status()}`);
+  if (!opts?.quiet) console.log(`     🌐 ${method} ${url} → ${response.status()}`);
 
   // ---- Assert ------------------------------------------------------------
   if (apiBlock.assert) {
@@ -127,8 +127,8 @@ async function runApiBlock(apiBlock, context, loader, opts) {
       } else {
         value = _getPath(responseBody, srcPath);
       }
-      loader.set(varPath, value);
-      console.log(`     📌 Captured ${varPath} = ${JSON.stringify(value)}`);
+      loader.setCaptured(varPath, value);
+      if (!opts?.quiet) console.log(`     📌 Captured ${varPath} = ${JSON.stringify(value)}`);
     }
   }
 
@@ -142,7 +142,7 @@ function _getPath(obj, dotPath) {
   const parts = normalized.split('.');
   let cur = obj;
   for (const part of parts) {
-    if (cur === null || cur === undefined)
+    if (cur === null || cur === undefined || !Object.hasOwn(Object(cur), part))
       return undefined;
     cur = cur[part];
   }

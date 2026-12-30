@@ -121,11 +121,11 @@ async function assertUrl(page, _ctx, args, _loader, _opts) {
     throw new Error(`Page URL "${actual}" does not contain "${expected}"`);
 }
 
-async function assertScreenshot(page, _ctx, args, _loader, _opts) {
-  const name = args.value || `screenshot-${Date.now()}`;
-  const file = name.endsWith('.png') ? name : `${name}.png`;
-  await page.screenshot({ path: file, fullPage: true });
-  console.log(`     📸 Saved ${file}`);
+async function assertScreenshot(page, _ctx, _args, _loader, opts) {
+  // The runner retains a single case screenshot under its generated evidence directory.
+  // No YAML-provided output path may create media outside that directory.
+  if(opts.allowMediaEvidence!==true)throw new Error('Screenshot command requires reviewed local media evidence');
+  await page.screenshot({fullPage:false,timeout:5000});
 }
 
 async function selectOption(page, _ctx, args, _loader, opts) {
@@ -168,7 +168,7 @@ async function waitForLoadState(page, _ctx, args, _loader, opts) {
   await page.waitForLoadState(state, { timeout: opts.timeout ?? DEFAULT_TIMEOUT });
 }
 
-async function captureVar(page, _ctx, args, loader, _opts) {
+async function captureVar(page, _ctx, args, loader, opts) {
   // capture:
   //   my.var: "locator text" | { js: "expression" }
   for (const [varPath, source] of Object.entries(args.props)) {
@@ -194,8 +194,8 @@ async function captureVar(page, _ctx, args, loader, _opts) {
         : page.getByRole(source.role);
       value = await loc.innerText();
     }
-    loader.set(varPath, value);
-    console.log(`     📌 Captured ${varPath} = ${JSON.stringify(value)}`);
+    loader.setCaptured(varPath, value);
+    if (!opts?.quiet) console.log(`     📌 Captured ${varPath} = ${JSON.stringify(value)}`);
   }
 }
 

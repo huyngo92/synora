@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -26,7 +26,8 @@
     "./http": "./src/http.js",
     "./package.json": "./package.json",
     "./ai-full": "./src/ai-full.js",
-    "./studio-project": "./src/studio-project.js"
+    "./studio-project": "./src/studio-project.js",
+    "./local-provider": "./src/local-provider.js"
   },
   "files": [
     "src",

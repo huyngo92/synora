@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const {mediaRecords}=require('./media');
 const path = require('path');
 const {readBranding,brandingLogo}=require('@synora-test/core/config');
 
@@ -235,7 +236,8 @@ function _buildFlowRow(r, key, idx, gid, groupName, outputPath) {
   const fail = !r.passed;
   const steps = r.steps || [];
   const hasShot = !!(r.screenshot && fs.existsSync(r.screenshot));
-  const hasDetail = !!(r.error || hasShot || steps.length);
+  const hasVideo=!!(r.videoFile&&fs.existsSync(r.videoFile));
+  const hasDetail = !!(r.error || hasShot || hasVideo || r.traceFile || steps.length);
   const nFailStep = steps.filter((s) => s.status !== 'pass').length;
 
   let trace = '<span class="dim">—</span>';
@@ -272,6 +274,8 @@ function _buildFlowRow(r, key, idx, gid, groupName, outputPath) {
   if (hasShot && !stepShot) {
     inner += `<div class="lbl">Ảnh chụp</div><img class="shot" loading="lazy" src="${escapeHtml(_rel(outputPath, r.screenshot))}" alt="Ảnh chụp">`;
   }
+  if(r.traceFile&&fs.existsSync(r.traceFile))inner+=`<div class="lbl"><a class="lnk" href="${escapeHtml(_rel(outputPath,r.traceFile))}" download>Trace (sensitive local evidence)</a></div>`;
+  if(hasVideo)inner+=`<div class="lbl"><a class="lnk" href="${escapeHtml(_rel(outputPath,r.videoFile))}" download>Video (sensitive local evidence)</a></div>`;
   return main + `<tr class="sub" id="d-${key}" data-for="${key}" hidden><td colspan="6"><div class="sub-in">${inner}</div></td></tr>`;
 }
 
@@ -320,7 +324,7 @@ function _pageFrame({ suiteName, groups, grouped, outputPath, reportJson, info }
   const allPass = failed === 0 && total > 0;
   const rate = total ? Math.round((passed / total) * 1000) / 10 : 0;
   const passPct = total ? (passed / total) * 100 : 0;
-  const hasDetail = all.some((r) => r.error || (r.steps && r.steps.length) || r.screenshot);
+  const hasDetail = all.some((r) => r.error || (r.steps && r.steps.length) || r.screenshot || r.traceFile || r.videoFile);
   const now = new Date();
   const started = meta.startedAt || new Date(now.getTime() - duration);
   const jsonData = JSON.stringify(reportJson).replace(/</g, '\\u003c');
@@ -494,6 +498,8 @@ function generateJsonReport(results, outputPath) {
       if (r.error) out.error = r.error;
       if (r.screenshot) out.screenshot = path.relative(path.dirname(outputPath), r.screenshot);
       if (r.traceFile) out.traceFile = path.relative(path.dirname(outputPath), r.traceFile);
+      if(r.videoFile)out.videoFile=path.relative(path.dirname(outputPath),r.videoFile);
+      if(mediaRecords(r.media).length)out.media=mediaRecords(r.media);
       return out;
     }),
   };
@@ -562,6 +568,8 @@ function generateGroupedJsonReport(suiteName, groups, outputPath) {
         if (r.error) out.error = r.error;
         if (r.screenshot) out.screenshot = path.relative(path.dirname(outputPath), r.screenshot);
         if (r.traceFile) out.traceFile = path.relative(path.dirname(outputPath), r.traceFile);
+      if(r.videoFile)out.videoFile=path.relative(path.dirname(outputPath),r.videoFile);
+      if(mediaRecords(r.media).length)out.media=mediaRecords(r.media);
         return out;
       }),
     })),

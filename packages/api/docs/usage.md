@@ -131,6 +131,7 @@ packages/api/
 ├── src/
 │   ├── server.js         # HTTP endpoints, queue, subprocess lifecycle, history
 │   ├── model.js          # Collection discovery, scope guards, Bruno CLI args
+│   ├── run.js            # Owner-local programmatic execution and capture hooks
 │   └── report.js         # Normalized HTML, Excel and Allure case mapping
 ├── public/
 │   ├── runner.html       # Shared Legacy workbench adapter
@@ -161,3 +162,101 @@ MCP is a separate authoring path: MCP client ➜ shared gateway ➜ API adapter 
 Environment names are unique even when several formats share a basename. Format precedence is JSON, YML, YAML, then BRU; this preserves the established selection order of earlier runners. The API continues to return a canonical project-relative collection ID; collections under automation/ also expose legacyId and legacyRelativePath aliases for callers migrating older suite references. Resolve aliases to the canonical ID before starting a run. Do not accept ambiguous aliases.
 
 Local hosts using the programmatic makeServer entry point may supply a trusted reportAdapter with an async excel(outputPath, normalizedData, context) callback to generate a project-specific workbook. It receives the sanitized normalized report and limited timing, owner and evidence filename metadata only; no request payload or environment secret is passed. If it fails, the standard Excel report is generated. Keep the adapter in the consumer project rather than importing business branding or data into the package.
+
+
+### Owner-local response and report providers (programmatic only)
+
+An orchestration host can run the same Bruno collection/scope without opening Studio.
+For private cross-tool data extraction, a trusted local JavaScript host can explicitly
+approve an exact list of collection-relative request files and receive selected
+responses in-process. It must not expose this function as an HTTP or MCP endpoint,
+load providers from unreviewed project configuration, or let an AI select the
+provider or its approved request paths.
+
+```js
+const { discoverCollections, runCollection } = require('@synora-test/api');
+
+// Called from the owner-reviewed local host. Only this host owns the context.
+const project = '/path/to/test-project';
+const collection = discoverCollections(project).find(c => c.relativePath === 'automation/example');
+if (!collection) throw new Error('Unknown reviewed collection');
+const approved = new Map();
+const result = await runCollection({
+  project,
+  collectionId: collection.id,
+  environment: 'local',
+  taskFilter: 'requests/item.bru',
+}, {
+  responseProvider: {
+    version: 1,
+    requestPaths: ['requests/item.bru'],
+    async capture({ requestPath, iteration, body }) {
+      // Example contract: extract a reviewed synthetic identifier only.
+      if (!Number.isSafeInteger(body?.id)) throw new Error('Missing identifier');
+      approved.set(`${requestPath}:${iteration}`, body.id);
+    },
+  },
+  reportAdapter: {
+    version: 1,
+    async report(normalizedResult) {
+      // Optional local metadata-only report template. No raw payload is passed.
+      // The host controls its own private report directory.
+      console.log('Requests:', normalizedResult.data?.totalRequests ?? 0);
+    },
+  },
+});
+
+// Treat captures as provisional until the entire operation has passed.
+if (!result.pass) approved.clear();
+// Commit only the approved extracted values to a trusted in-memory context.
+```
+
+- `runCollection(input, options?)` returns a normal Promise with
+  `{runId, status: 'done' | 'error', pass, exitCode, data?, error?, cancelled?}`.
+  `data` is identical to the normalized structural Bruno report, with no
+  request/response payloads, headers, raw URLs, arbitrary error strings or
+  environment variable values. A completed run with failed assertions has
+  `status: 'done'` and `pass: false`; the host must gate downstream work on
+  `pass`, not merely on `status`.
+- The input uses canonical collection ID, explicit project and environment
+  (empty string only for a collection without environments), optional
+  `taskFilter`, `dataFilePath`, `iterationCount`, `parallel` and `envVars`.
+  Only an owner-reviewed local host may supply those values. TLS verification
+  cannot be disabled through this entrypoint.
+- The capture provider requires `version: 1`, a non-empty list (maximum 100)
+  of unique, exact request paths within the requested run scope, and an async or
+  synchronous `capture(event)` function. No wildcard matching or title-based
+  identity inference is permitted. Approve only reviewed non-production requests.
+  Every selected request must have one unambiguous successful reported response
+  per reported iteration; if an explicit iteration count is supplied it must
+  match. A failed run or incomplete/ambiguous capture set invokes no capture
+  callbacks. The event contains `requestPath`, zero-based `index` and
+  `iteration`, static file basename `name`, `method`, `httpStatus`,
+  `status: 'pass'` and `body`. Raw response `headers` are omitted unless
+  `includeHeaders: true` is explicitly supplied; response headers and bodies
+  may contain tokens, cookies or personal data, so approve them carefully.
+  Request bodies, request headers, URLs and error strings are never passed.
+- Both callbacks are owner-local trusted code, not a sandbox. They receive copies
+  and their returned values are ignored. Callback exceptions return a generic
+  local execution failure; they cannot override the normalized request verdict
+  or leak their error content through the runner. Retain captures provisionally
+  and discard them on any failure, cancellation, or failed report adapter.
+  An already invoked callback cannot be rolled back or forcibly interrupted;
+  keep it bounded and honor cancellation in your host.
+- Options `signal: AbortSignal` and `timeoutMs` (100–1,800,000 ms, default 30
+  minutes) stop the Bruno subprocess on cancellation/timeout. Cancellation
+  does not undo actions that completed in Bruno or in the host callbacks.
+- The programmatic runner does not persist public Studio history or run reports.
+  It creates a private temporary raw reporter directory, cleans it on completion,
+  and returns normalized data to the host. On process crash inspect the local
+  temporary directory for residual reports before sharing files. The
+  optional `reportAdapter.report(normalizedResult)` receives only a normalized
+  copy, and is distinct from the Studio's existing `reportAdapter.excel`.
+- Studio HTTP and MCP cannot supply a response provider, request raw fields,
+  change capture scope, or receive callback data. A Studio host must not pass a
+  raw response provider to `makeServer`. Existing Studio Excel, HTML, JSON,
+  PDF and Allure reports and MCP stay normalized.
+
+The provider is an integration boundary for trusted, local consumer code; the
+public package does not include any private project hooks, raw credentials,
+account catalog, or business-specific report templates.

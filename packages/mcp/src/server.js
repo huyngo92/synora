@@ -23,7 +23,10 @@ function rootDirectory(p) {
   if (!fs.statSync(canonical).isDirectory() || canonical===path.parse(canonical).root) throw Error('Invalid project directory');
   return canonical;
 }
-export async function createGateway({project,tool,allowWrite=false,testRecord=false,policyFile,mode,resolve=resolveAdapter}) {
+export async function createGateway(options) {
+  // Only trusted JS callers may supply the test seam 'resolve'. The public CLI does not expose it.
+  if(!options||typeof options!=='object'||Object.keys(options).some(k=>!['project','tool','allowWrite','testRecord','policyFile','mode','resolve'].includes(k)))throw Error('Unknown gateway option');
+  let {project,tool,allowWrite=false,testRecord=false,policyFile,mode,resolve=resolveAdapter}=options;
   if (typeof project !== 'string' || !project.trim()) throw Error('Project required');
   const root = rootDirectory(path.resolve(project));
   if(tool && !engines.includes(tool)) throw Error('Unknown engine');
@@ -75,7 +78,7 @@ export async function createGateway({project,tool,allowWrite=false,testRecord=fa
     if(planned){
       if(!trialWriter)throw Error('Plan writer unavailable');
       const plan=planProvider(engine,definitions);
-      const schema={type:'object',properties:{draft:trialWriter.inputSchema},required:['draft'],additionalProperties:false};
+      const schema={type:'object',properties:{draft:{...trialWriter.inputSchema,additionalProperties:false}},required:['draft'],additionalProperties:false};
       const name=engine+'_plan_draft';
       tools.set(name,{name,description:'Validate and summarize a proposed draft offline. Planned mode never executes or writes.',inputSchema:schema,validate:ajv.compile(schema),readOnly:true,handler:({draft})=>plan(draft)});
     }
@@ -83,7 +86,7 @@ export async function createGateway({project,tool,allowWrite=false,testRecord=fa
       if(!trialWriter)throw Error('Trial writer unavailable');
       const provider=(await import(resolve(engine,'trial'))).trial;
       if(typeof provider!=='function')throw Error('Trial adapter unavailable');
-      const draftSchema={type:'object',properties:{draft:trialWriter.inputSchema},required:['draft'],additionalProperties:false};
+      const draftSchema={type:'object',properties:{draft:{...trialWriter.inputSchema,additionalProperties:false}},required:['draft'],additionalProperties:false};
       tools.set(engine+'_trial_draft',{
         name:engine+'_trial_draft',description:'Run a new draft under the operator local AI policy. Never writes the official script. Only verified PASS may yield a short-lived commit proof; simulated results cannot commit.',
         inputSchema:draftSchema,validate:ajv.compile(draftSchema),readOnly:false,openWorld:['api','db','web','mobile'].includes(engine),
@@ -120,7 +123,7 @@ export async function createGateway({project,tool,allowWrite=false,testRecord=fa
     const schema={type:'object',properties:{},additionalProperties:false};
     tools.set('ai_control_status',{name:'ai_control_status',description:'Return policy mode, remaining attempts, proof expiry and enabled engines without disclosing endpoints or credentials.',inputSchema:schema,validate:ajv.compile(schema),readOnly:true,handler:()=>({...controller.status(),mode:approved?'approved':'test-record'})});
   }
-  const server = new Server({name:'synora-mcp',version:'1.0.1'},{capabilities:{tools:{}}});
+  const server = new Server({name:'synora-mcp',version:'1.0.2'},{capabilities:{tools:{}}});
   server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:[...tools.values()].map(t=>({
     name:t.name,description:t.description,inputSchema:t.inputSchema,
     annotations:{readOnlyHint:t.readOnly,destructiveHint:!t.readOnly,openWorldHint:t.openWorld===true}

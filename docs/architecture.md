@@ -29,3 +29,7 @@ Install the reviewed local tarballs in a clean copy of your project first. Confi
 - Master: configure and start each local runner independently using its adapter endpoint. External actions require explicit configuration; raw API response extraction and arbitrary shell/webhook execution are not part of the generic orchestration default.
 
 Validate against a copy of your real workspace using authorized test devices and environments before replacing the old internal runner. The package smoke tests use synthetic local fixtures, not enterprise acceptance.
+
+## Programmatic provider extension
+
+Reviewed owner-local applications can explicitly call the versioned engine provider APIs for specialized private workflows. See [project-local runtime providers](providers.md). Studio, CLI and MCP keep their existing portable interfaces; private raw context and callbacks are not remotely injectable.

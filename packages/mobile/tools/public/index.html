@@ -26,7 +26,7 @@
 <div id="mobile-account-slot" hidden></div>
 <div><label class="f-label" for="device">Device</label><select id="device"><option value="">Đang tải…</option></select></div>
 </div>
-<div class="cfg-row" id="case-evidence-setting"><label><input type="checkbox" id="case-evidence" checked> Evidence testcase · ảnh PASS/FAIL + video (local)</label><p class="sr-note">Chỉ ghi Card UAT đã review, flow synthetic an toàn hoặc flow có caseEvidenceScreenRefs; bỏ qua login/PIN/OTP và flow chưa review. Report chứa dữ liệu màn hình, chỉ lưu local.</p></div>
+<div class="cfg-row" id="case-evidence-setting"><label><input type="checkbox" id="case-evidence" checked> Evidence testcase · ảnh PASS/FAIL + video (local)</label><p class="sr-note">Ảnh từ màn hình đã duyệt; video cần allowCaseRecording trong profile local. Bỏ qua login/PIN/OTP.</p></div>
 <div class="cfg-row mobile-preflight-head"><span id="mobile-preflight-state" class="tag" role="status" hidden></span><button id="check-setup" class="btn ghost btn-sm">Kiểm tra kết nối</button></div>
 <div id="mobile-readiness" aria-live="polite" hidden><div class="toolbar"><span id="profile-status" class="tag"></span><span id="transport-status" class="tag"></span><span id="driver-status" class="tag"></span><span id="appium-status" class="tag"></span><span id="credential-status" class="tag"></span><span id="totp-status" class="tag"></span></div><ul id="mobile-preflight-problems" class="sr-note mobile-preflight-problems" hidden></ul><p id="setup-hint" class="sr-note"></p></div>
 </div>

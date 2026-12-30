@@ -63,7 +63,7 @@ export const profileSchema = z.object({
   allowProvisioningDeviceRegistration:z.boolean().default(false),
   updatedWDABundleId:z.string().regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/).optional(),
   wdaLocalPort:z.number().int().min(1024).max(65535).optional(),mjpegServerPort:z.number().int().min(1024).max(65535).optional(),
-  noReset:z.boolean().default(true),allowEvidence:z.boolean().default(false),allowLiveView:z.boolean().default(false),allowVysor:z.boolean().optional(),allowVysorSyntheticIframe:z.boolean().optional(),allowAiEvidence:z.boolean().default(false),allowAiAutomation:z.boolean().default(false)
+  noReset:z.boolean().default(true),allowEvidence:z.boolean().default(false),allowCaseRecording:z.boolean().optional(),allowLiveView:z.boolean().default(false),allowVysor:z.boolean().optional(),allowVysorSyntheticIframe:z.boolean().optional(),allowAiEvidence:z.boolean().default(false),allowAiAutomation:z.boolean().default(false)
 }).strict();
 export const profilesSchema = z.object({version:z.literal(1),devices:z.record(name,profileSchema)}).strict();
 export const environmentsSchema=z.object({version:z.literal(1),environments:z.record(name,vars)}).strict();

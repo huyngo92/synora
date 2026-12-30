@@ -25,8 +25,10 @@ Options for run:
   --timeout <ms>                     Action timeout in ms (default: 30000)
   --base-url <url>                   Override config.baseUrl in all flows
   --parallel <N> / -p <N>           Run up to N flows concurrently (default: 1)
+  --allow-media-evidence              Reviewed local media opt-in (may contain sensitive data)
+  --video [on|retain-on-failure|off]     Record isolated flow video (default: off)
   --trace [on|retain-on-failure|off] Record Playwright trace (default: off)
-  --screenshot [on|only-on-failure|off]  Take screenshots (default: only-on-failure)
+  --screenshot [on|only-on-failure|off]  Take screenshots (default: off; on with reviewed opt-in)
   --output-dir <dir>                 Directory for results (default: test-results)
   --no-report                        Skip default HTML report
   --custom-report                    Also write report.html and report.json
@@ -41,7 +43,7 @@ Examples:
   synora-web codegen --output flows/login.yaml https://admin.synora/login
   synora-web run flows/login.yaml
   synora-web run flows/login.yaml --headed --slow 500
-  synora-web run flows/ --parallel 3 --trace retain-on-failure
+  synora-web run flows/ --parallel 3 --allow-media-evidence --trace retain-on-failure
   synora-web suite suites/regression.yaml
   synora-web suite suites/regression.yaml --headed --base-url https://staging.synora
 `;

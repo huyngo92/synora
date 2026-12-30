@@ -11,4 +11,6 @@ const { DataLoader } = require('./runner/dataLoader');
 const { BaseService } = require('./api/BaseService');
 const { AuthService } = require('./api/AuthService');
 
-module.exports = { YamlRunner, DataLoader, BaseService, AuthService };
+const { createWebProvider, runTrustedFlow } = require('./trusted');
+
+module.exports = { YamlRunner, DataLoader, BaseService, AuthService, createWebProvider, runTrustedFlow };

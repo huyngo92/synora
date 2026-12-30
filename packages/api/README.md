@@ -14,4 +14,4 @@ npx synora-api studio --project . --port 7733
 
 Open http://127.0.0.1:7733. Place existing Bruno collections in `automation/` or `collections/` under your own project directory.
 
-[Configuration and usage](docs/usage.md) · [MCP authoring](docs/mcp.md) · [Synora tools](../../README.md)
+[Configuration, usage and owner-local providers](docs/usage.md) · [MCP authoring](docs/mcp.md) · [Synora tools](../../README.md)

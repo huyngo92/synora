@@ -31,6 +31,7 @@ devices:
     systemPort: 8201
     noReset: true
     allowEvidence: false
+    allowCaseRecording: false
     allowLiveView: false
 ```
 
@@ -57,7 +58,7 @@ Use `npx synora-mobile validate example.yml --project .` to validate the flow, t
 
 ## Project extensions and secrets
 
-The package does not support organization-specific account catalogs, authentication profiles or built-in business helper names. These inputs are rejected before opening a session. Use explicit lifecycle setup/teardown flows supplied by the project and environment references such as `\${SECRET:TEST_PASSWORD}`. Unknown helpers fail validation. An optional, explicitly requested, reviewed local plugin can register a helper:
+The standard CLI, Studio and MCP do not load organization-specific account catalogs or authentication profiles. These inputs are rejected before opening a session. For reviewed owner-local integrations, the [programmatic provider API](provider.md) offers scoped account, dataset, authentication and helper hooks. Use explicit lifecycle setup/teardown flows supplied by the project and environment references such as `\${SECRET:TEST_PASSWORD}`. Unknown helpers fail validation. An optional, explicitly requested, reviewed local plugin can register a helper:
 
 ```js
 // helpers/example.cjs
@@ -73,7 +74,16 @@ Start with `npx synora-mobile studio --project . --plugin helpers/example.cjs`, 
 
 ## Reports and security
 
-HTML, PDF and Allure 3 are generated from local results. Case screenshots/video require explicit profile/flow policy; unknown, credential-related and helper-driven screens are excluded. Report data is local; no automatic upload. Never expose the local Studio port over a public interface. Test hardware/SDK setup is the consumer's responsibility.
+HTML, PDF and Allure 3 are generated from local results. Each executed flow has a sanitized **Execution timeline** attachment (step start/stop, planned expectation, actual status and failure category). The timeline is diagnostic, not raw Appium trace or observed input values. Suite results aggregate individual testcase attachments and tag setup/teardown separately.
+
+For a reviewed non-sensitive test-device workflow:
+
+- In ignored `configs/devices.local.yml`, set `allowEvidence: true` for screenshots and independently set `allowCaseRecording: true` for native Appium screen recording (both are off unless opted in).
+- In each reviewed flow header set `config: {caseEvidenceScreenRefs: [feature.ready]}` with a static selector catalog key uniquely identifying a business screen. Declare login/MFA/PIN controls with clear authentication names (e.g. `auth.password`). Review every transition: screen recordings can capture transient pixels between checks, so never enable video for flows that may reach sign-in or display private data.
+- The Studio Evidence checkbox requests case capture; CLI `run` and `suite` accept `--case-evidence on|off` (default on, subject to local profile/flow policy). For approved cases a final screenshot is attempted for PASS or FAIL and video is stopped before driver teardown. Unknown screens, auth steps, suite setup/teardown, debug/AI replay, and private provider flows suppress capture. Markers are checked before and after steps; recordings are discarded if the screen leaves the reviewed scope. Explicit step screenshots are subject to the same screen guards.
+- Android/iOS recording uses the driver when supported, no remote upload, up to 180 seconds, 24 MB/video and 8 MB/screenshot. A long case can produce a partial video; unsupported or failed media are marked unavailable without changing the testcase verdict. Allure's per-run media budget is bounded.
+
+Use `npx synora-mobile allure <suite-run-id> --project .` to regenerate the local Allure HTML. Report data is local; no automatic upload. Never expose the local Studio port over a public interface. Test hardware/SDK setup is the consumer's responsibility.
 
 ## Optional Vysor Live View
 

@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const {configureMedia,createMediaStore,openCaptureContext,startTrace}=require('../runner/media');
 const { YamlRunner } = require('../runner/YamlRunner');
 const { generateGroupedHtmlReport, generateGroupedJsonReport } = require('../runner/reporter');
 
@@ -61,20 +62,22 @@ async function run(argv) {
   const suiteDir = path.dirname(suiteFile);
 
   // Merge: CLI opts > suite config > defaults
-  const config = {
+  let config = {
     browser: 'chromium',
     headed: false,
     slow: 0,
     timeout: 30000,
     baseUrl: null,
     trace: 'off',
-    screenshot: 'only-on-failure',
+    screenshot: undefined,
+    video:'off',
     outputDir: 'test-results',
     live: false,
     ...suite.config,
     ...opts.overrides,  // CLI flags always win
   };
 
+  config=configureMedia(config,opts.allowMediaEvidence,Boolean(config.userDataDir));
   if(config.insecure===true) process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';
   if (config.baseUrl)
     process.env.BASE_URL = config.baseUrl;
@@ -98,6 +101,7 @@ async function run(argv) {
 
   const outputDir = path.resolve(process.cwd(), config.outputDir);
   fs.mkdirSync(outputDir, { recursive: true });
+  const mediaStore=createMediaStore(outputDir,config.mediaEvidence);
   const startedAt = new Date().toISOString();
 
   const pw = require('../playwright').playwright();
@@ -174,20 +178,21 @@ async function run(argv) {
         // in the whole suite run, so the SSO session survives the entire run.
         for (const f of flows) {
           const result = await _runFlow(f, null, config, outputDir, suiteInitialVars,
-            persistentSharedCtx);
+            persistentSharedCtx,mediaStore);
           results.push(result);
           if (!result.passed) break; // stop on failure — subsequent flows need prior state
         }
-      } else if (concurrency === 1) {
+      } else if (concurrency === 1 && flows.length>1) {
         // Sequential: share one browser context/page so session state (login cookies)
         // persists across all flows in the group.
         const sharedContext = await browser.newContext({ignoreHTTPSErrors:config.insecure===true});
         const sharedPage = await sharedContext.newPage();
         const sharedCtx = { context: sharedContext, page: sharedPage };
+        if(config.video!=='off')console.warn('Video disabled for shared sequential context; screenshot and trace remain per flow.');
         try {
           for (const f of flows) {
             const result = await _runFlow(f, browser, config, outputDir, suiteInitialVars,
-              sharedCtx);
+              sharedCtx,mediaStore);
             results.push(result);
             if (!result.passed) break; // stop on failure — subsequent flows need prior state
           }
@@ -199,7 +204,7 @@ async function run(argv) {
         for (let i = 0; i < flows.length; i += concurrency) {
           const batch = flows.slice(i, i + concurrency);
           const batchResults = await Promise.all(
-            batch.map(f => _runFlow(f, browser, config, outputDir, suiteInitialVars))
+            batch.map(f => _runFlow(f, browser, config, outputDir, suiteInitialVars,null,mediaStore))
           );
           results.push(...batchResults);
         }
@@ -252,24 +257,20 @@ async function run(argv) {
 // ---------------------------------------------------------------------------
 // Run a single flow — shared logic
 // ---------------------------------------------------------------------------
-async function _runFlow(file, browser, config, outputDir, initialVars = {}, sharedCtx = null) {
+async function _runFlow(file, browser, config, outputDir, initialVars = {}, sharedCtx = null, mediaStore=null) {
   const name = path.relative(process.cwd(), file);
   const slug = name.replace(/[/\\]/g, '_').replace(/\.ya?ml$/, '');
   console.log(`  ▶  ${name}`);
 
   const ownsContext = sharedCtx == null;
-  const context = sharedCtx ? sharedCtx.context : await browser.newContext({ignoreHTTPSErrors:config.insecure===true});
-  const page = sharedCtx ? sharedCtx.page : await context.newPage();
-
-  const traceEnabled = config.trace === 'on' || config.trace === 'retain-on-failure';
-  if (traceEnabled) {
-    await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
-  }
+  const media=mediaStore?.case(ownsContext&&config.video!=='off');
+  const {context,page}=sharedCtx||await openCaptureContext(browser,{ignoreHTTPSErrors:config.insecure===true},media);
+  const traceEnabled=await startTrace(context,config.trace==='on'||config.trace==='retain-on-failure');
 
   const runner = new YamlRunner({
     timeout: Number(config.timeout) || 30000,
     initialVars,
-    stepScreenshotDir: config.screenshot === 'off' ? undefined : path.join(outputDir, 'screenshots', slug),
+    allowMediaEvidence:config.mediaEvidence,
   });
   const startTime = Date.now();
   let passed = false;
@@ -320,28 +321,9 @@ async function _runFlow(file, browser, config, outputDir, initialVars = {}, shar
 
   const duration = Date.now() - startTime;
 
-  // Screenshot
-  const takeShot = config.screenshot === 'on' || (config.screenshot === 'only-on-failure' && !passed);
-  if (takeShot) {
-    try {
-      screenshotFile = path.join(outputDir, 'screenshots', `${slug}.png`);
-      fs.mkdirSync(path.dirname(screenshotFile), { recursive: true });
-      await page.screenshot({ path: screenshotFile, fullPage: true });
-    } catch { /* ignore */ }
-  }
-
-  // Stop trace
-  if (traceEnabled) {
-    const saveTrace = config.trace === 'on' || (config.trace === 'retain-on-failure' && !passed);
-    if (saveTrace) {
-      traceFile = path.join(outputDir, 'traces', `${slug}.zip`);
-      fs.mkdirSync(path.dirname(traceFile), { recursive: true });
-      await context.tracing.stop({ path: traceFile });
-      console.log(`     📦 Trace: ${path.relative(process.cwd(), traceFile)}`);
-    } else {
-      await context.tracing.stop();
-    }
-  }
+  const takeShot=config.screenshot==='on'||(config.screenshot==='only-on-failure'&&!passed);
+  if(takeShot)screenshotFile=await media?.screenshot(page);
+  if(traceEnabled)traceFile=await media?.trace(context,config.trace==='on'||!passed);
 
   // Only stop a screencast this call started itself on an isolated (non-shared) context —
   // a session reused from sharedCtx keeps running until the shared context closes.
@@ -349,8 +331,9 @@ async function _runFlow(file, browser, config, outputDir, initialVars = {}, shar
     try { await cdpSession.send('Page.stopScreencast'); } catch { /* ignore */ }
   }
 
-  if (ownsContext) await context.close();
-  return { name, passed, duration, error: errorMsg, screenshot: screenshotFile, traceFile, steps: runner.stepResults };
+  let videoFile;
+  try{if(ownsContext){await context.close();videoFile=await media?.video(page,config.video==='on'||(config.video==='retain-on-failure'&&!passed));}}finally{media?.cleanup()}
+  return { name, passed, duration, error:errorMsg, screenshot:screenshotFile, traceFile, videoFile, media:media?.records, steps:runner.stepResults };
 }
 
 // ---------------------------------------------------------------------------
@@ -548,6 +531,7 @@ function _resolveFlows(flowPaths, suiteDir) {
 function _parseArgs(argv) {
   const overrides = {};
   let suiteFile = null;
+  let allowMediaEvidence=false;
 
   let i = 0;
   while (i < argv.length) {
@@ -558,6 +542,8 @@ function _parseArgs(argv) {
     else if (arg === '--browser') { overrides.browser = argv[++i] ?? 'chromium'; }
     else if (arg === '--timeout') { overrides.timeout = parseInt(argv[++i] ?? '30000', 10); }
     else if (arg === '--base-url') { overrides.baseUrl = argv[++i]; }
+    else if(arg==='--allow-media-evidence'){allowMediaEvidence=true;}
+    else if(arg==='--video'){const next=argv[i+1];overrides.video=next&&!next.startsWith('--')?argv[++i]:'on';}
     else if (arg === '--trace') {
       const next = argv[i + 1];
       overrides.trace = (next && !next.startsWith('--')) ? argv[++i] : 'on';
@@ -574,7 +560,7 @@ function _parseArgs(argv) {
     i++;
   }
 
-  return { suiteFile, overrides };
+  return { suiteFile, overrides,allowMediaEvidence };
 }
 
 module.exports = { run, parseSuiteText };

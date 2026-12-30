@@ -11,6 +11,7 @@ npm ci --ignore-scripts
 npm run build
 npm test
 npm run test:studios
+npm run test:providers
 python3 scripts/scan-source.py
 npm run check:release
 node scripts/verify-install.cjs artifacts/release-REPLACE_WITH_ACTUAL
@@ -35,7 +36,7 @@ git remote add origin https://github.com/YOUR_ACCOUNT/synora.git
 git push -u origin main
 ```
 
-If the folder already has Git history, skip initialization and inspect the existing remote/branch. Do not force-push or publish private history. Do not add `.local`, generated reports, artifacts, or node_modules. Ensure rights to publish framework-owned source and keep third-party notices. Framework-owned code is licensed under Apache-2.0; retain the original licenses and attribution of bundled third-party components in every release.
+If the folder already has Git history, skip initialization and inspect the existing remote/branch. Do not force-push or publish private history. Do not add `.local`, generated reports, evidence, traces, recordings, artifacts, or node_modules. The release scanners reject runtime media and Allure result directories. Ensure rights to publish framework-owned source and keep third-party notices. Framework-owned code is licensed under Apache-2.0; retain the original licenses and attribution of bundled third-party components in every release.
 
 ## GitHub Actions
 
@@ -60,13 +61,13 @@ Approve with 2FA in npm or use `npm stage approve <stage-id>`. Alternatively, pu
 Choose a new shared stable version greater than the current version. Prepare the manifests and runtime version markers with the release helper (dry-run by default):
 
 ```sh
-npm run release:version -- 1.0.1
-npm run release:version -- 1.0.1 --apply
+npm run release:version -- 1.0.2
+npm run release:version -- 1.0.2 --apply
 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 npm run test:release-version
 ```
 
-Replace `1.0.1` with the intended version. The helper validates the root and all eight package manifests, exact internal dependency pins, and both runtime version markers before writing; it does not change the lockfile or contact npm. Regenerate the lockfile separately as shown (append `--offline` only if its required metadata is cached), then review the diff and run the complete preflight gates above. Commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
+Replace `1.0.2` with the intended version. The helper validates the root and all eight package manifests, exact internal dependency pins, and both runtime version markers before writing; it does not change the lockfile or contact npm. Regenerate the lockfile separately as shown (append `--offline` only if its required metadata is cached), then review the diff and run the complete preflight gates above. Commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
 
 The registry is not transactional: if publication fails partway, check the published versions. A retry only skips a package with matching dist.integrity; mismatched existing versions abort before uploads. Do not overwrite or unpublish existing versions. OIDC credentials are generated for the authorized release job; no npm token is committed.
 

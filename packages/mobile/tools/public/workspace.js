@@ -361,7 +361,7 @@ const StudioWorkspace=(()=>{
   async function init(){
     const setting=$('case-evidence-setting'),policy=setting?.querySelector('p.sr-note');
     if(policy&&!setting.querySelector('.mobile-help')){
-      const concise=document.createElement('p');concise.className='sr-note mobile-evidence-summary';concise.textContent='Chỉ màn hình đã duyệt; bỏ qua login/PIN/OTP. Evidence giữ local.';
+      const concise=document.createElement('p');concise.className='sr-note mobile-evidence-summary';concise.textContent='Chỉ màn hình đã duyệt; video cần allowCaseRecording. Bỏ qua login/PIN/OTP.';
       const help=document.createElement('details');help.className='mobile-help';const summary=document.createElement('summary');summary.textContent='Điều kiện lưu evidence';
       policy.before(concise,help);help.append(summary,policy);
     }

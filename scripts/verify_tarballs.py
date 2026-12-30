@@ -13,7 +13,7 @@ def main():
     deny=[re.compile(x,re.I) for x in patterns if isinstance(x,str) and len(x)<=200]
     if len(deny)!=len(patterns): raise SystemExit('Invalid private denylist pattern')
     secret=re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bnpm_[A-Za-z0-9]{30,}\b|\bAKIA[A-Z0-9]{16}\b')
-    forbidden=re.compile(r'(^|/)(?:\.env(?:\.|$)|\.npmrc$|\.local(?:/|$)|node_modules(?:/|$)|test-results(?:/|$)|coverage(?:/|$)|.*\.local\.[^/]+$)|\.(?:tgz|xlsx|pem|key)$',re.I)
+    forbidden=re.compile(r'(^|/)(?:\.env(?:\.|$)|\.npmrc$|\.local(?:/|$)|node_modules(?:/|$)|test-results(?:/|$)|allure-results(?:/|$)|allure-report(?:/|$)|playwright-report(?:/|$)|\.synora-evidence(?:/|$)|coverage(?:/|$)|.*\.local\.[^/]+$)|\.(?:tgz|xlsx|pem|key|webm|mp4|zip)$',re.I)
     license_file=root/'LICENSE'
     if not license_file.is_file(): raise SystemExit('Framework LICENSE is missing')
     expected_license=license_file.read_bytes()
@@ -25,7 +25,7 @@ def main():
                 if not m.name.startswith('package/') or '..' in m.name.split('/') or m.issym() or m.islnk():issues.append('unsafe member');continue
                 if not m.isfile():continue
                 count+=1;name=m.name.removeprefix('package/');raw=t.extractfile(m).read()
-                if forbidden.search(name) or re.match(r'^(?:reports|data|configs?|flows|suites|test-results|fixtures|tests|src/tests|dist/tests)(?:/|$)',name,re.I):
+                if forbidden.search(name) or re.search(r'(?:-attachment\.png$|(?:^|/)case-[a-f0-9]{32}\.png$|(?:^|/)allure\.html$)',name,re.I) or re.match(r'^(?:reports|data|configs?|flows|suites|test-results|fixtures|tests|src/tests|dist/tests)(?:/|$)',name,re.I):
                     issues.append('forbidden path '+name);continue
                 if name=='LICENSE': license_copy=raw
                 if name=='NOTICE': notice_copy=raw

@@ -22,13 +22,14 @@ export function validMedia(bytes:Buffer,kind:CaseMediaKind){
   if(kind==='screenshot')return bytes.length>=24&&bytes.length<=MAX_SCREEN_BYTES&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.subarray(12,16).toString()==='IHDR';
   return bytes.length>=16&&bytes.length<=MAX_VIDEO_BYTES&&bytes.subarray(4,8).toString()==='ftyp'&&bytes.readUInt32BE(0)>=8&&bytes.readUInt32BE(0)<=bytes.length;
 }
-// Only audited feature actions, never auth helpers (open performs conditional reauthentication).
-const credentialPattern=/(?:password|passwd|passcode|username|login|logout|sign.?in|sign.?out|microsoft|sso|totp|otp|pin(?:key|screen)?|credential|secret|token|mfa|đăng nhập|đăng xuất|mật khẩu|mã xác thực|auth\.)/i;
+// Only audited feature actions, never authentication helpers.
+export const credentialPattern=/(?:password|passwd|passcode|username|login|logout|sign.?in|sign.?out|microsoft|sso|totp|otp|pin(?:key|screen)?|credential|secret|token|mfa|đăng nhập|đăng xuất|mật khẩu|mã xác thực|auth\.)/i;
 export function caseMediaPolicy(o:RunOptions,p:PreparedRun):'disabled'|'policy'|'synthetic'|'reviewed'{
   if(!o.caseEvidence)return 'disabled';
+  if(o.provider||o.phase)return 'policy';
   if(!o.profile.allowEvidence)return 'policy';
-  // Separate explicit human-run policy; existing recorder, AI, MCP, step screenshots remain unchanged.
-  if(o.beforeStep||p.data.hasResolvedSecret)return 'policy';
+  // Separate explicit human-run policy; existing AI/MCP/recorder permissions remain independent.
+  if(o.beforeStep||p.data.hasResolvedSecret||credentialPattern.test(o.file))return 'policy';
   // Explicit YAML classification requires static approved screen refs. Refuse
   // auth/secret steps, unknown helpers, raw selectors, coordinates and default-sensitive text.
   const refs=p.caseEvidenceScreenRefs;
@@ -40,7 +41,7 @@ export function caseMediaPolicy(o:RunOptions,p:PreparedRun):'disabled'|'policy'|
     return true;
   }))return 'reviewed';
   // Generic reviewed non-sensitive synthetic flows; never authorize unknown helper or raw coordinates.
-  if(o.environment==='synthetic'&&o.profile.allowEvidence&&!p.sensitive&&!credentialPattern.test(p.id+' '+p.name)&&p.steps.every(s=>!s.data.hasResolvedSecret&&!credentialPattern.test(JSON.stringify(s.step))&&!s.helperName&&!('tapOn'in s.step&&'point'in s.step.tapOn)&&!('launchApp'in s.step)&&!('stopApp'in s.step)))return 'synthetic';
+  if(o.environment==='synthetic'&&o.factory&&o.profile.allowEvidence&&!p.sensitive&&!credentialPattern.test(p.id+' '+p.name)&&p.steps.every(s=>!s.data.hasResolvedSecret&&!credentialPattern.test(JSON.stringify(s.step))&&!s.helperName&&!('tapOn'in s.step&&'point'in s.step.tapOn)&&!('launchApp'in s.step)&&!('stopApp'in s.step)))return 'synthetic';
   return 'policy';
 }
 export class CaseEvidence {
@@ -52,7 +53,7 @@ export class CaseEvidence {
   }
   private async onKnownFeature(){
     if(this.mode==='synthetic')return true;
-    if(this.mode!=='reviewed')return false;
+    if(this.mode!=='reviewed'||this.options.signal?.aborted||this.prepared.data.hasResolvedSecret)return false;
     // Verify only known business controls. Reject familiar login/PIN/SSO explicitly; never dump hierarchy or text.
     const shown=async(ref:string)=>{
       if(!this.options.catalog[ref])return false;
@@ -64,7 +65,7 @@ export class CaseEvidence {
       let known=false;
       for(const ref of this.prepared.caseEvidenceScreenRefs??[])if(await shown(ref)){known=true;break;}
       if(!known)return false;
-      for(const ref of ['auth.username','auth.password','auth.pinScreen','auth.ssoHeader','auth.ssoUsername','auth.ssoPassword','auth.ssoOtp'])if(await shown(ref))return false;
+      for(const ref of Object.keys(this.options.catalog).filter(r=>credentialPattern.test(r)))if(await shown(ref))return false;
       return true;
     }catch{/* Unknown state: no evidence. */}
     return false;
@@ -73,6 +74,7 @@ export class CaseEvidence {
     if(!['synthetic','reviewed'].includes(this.mode)||this.eligible||this.unsafe)return;
     if(this.prepared.data.hasResolvedSecret||!await this.onKnownFeature()){this.meta.screenshot='policy';this.meta.video='policy';return;}
     this.eligible=true;
+    if(this.options.profile.allowCaseRecording!==true){this.meta.video='disabled';return;}
     if(!this.driver.startCaseRecording||!this.driver.stopCaseRecording){this.meta.video='unavailable';return;}
     this.recordingAttempted=true;
     try{await this.driver.startCaseRecording(MAX_VIDEO_SECONDS);this.recording=true;this.startedAt=Date.now();}
@@ -81,21 +83,36 @@ export class CaseEvidence {
   async after(item:PreparedStep){
     if(this.mode==='reviewed'&&this.eligible&&!await this.onKnownFeature())this.unsafe=true;
   }
-  async before(_item:PreparedStep){}
+  async before(_item:PreparedStep){
+    if(this.mode==='reviewed'&&this.eligible&&!this.unsafe&&!await this.onKnownFeature())this.unsafe=true;
+  }
+  async canCaptureStep(){return this.eligible&&!this.unsafe&&!this.options.signal?.aborted&&await this.onKnownFeature();}
   async finish(status:string){
     // Before closing the session. Cancellation/unknown screen means recording is stopped and discarded.
-    const allowed=this.eligible&&!this.unsafe&&status!=='cancelled'&&!this.options.signal?.aborted&&await this.onKnownFeature();
-    if(this.eligible&&!allowed){this.meta.screenshot='policy';this.meta.video='policy';}
-    if(allowed){
-      try{this.report.caseMedia('screenshot',await this.driver.screenshot());this.meta.screenshot='captured';}
-      catch{this.meta.screenshot='unavailable';}
-    }
+    let allowed=this.eligible&&!this.unsafe&&status!=='cancelled'&&!this.options.signal?.aborted&&await this.onKnownFeature();
+    let video:string|undefined,elapsed=0;
+    // Stop first, before logout/close or any other capture. Never upload via Appium.
     if(this.recordingAttempted&&this.driver.stopCaseRecording){
       try{
-        const elapsed=Math.max(0,Date.now()-this.startedAt);const value=await this.driver.stopCaseRecording();
-        if(allowed&&this.recording){this.report.caseMedia('video',value);this.meta.durationMs=Math.min(MAX_VIDEO_SECONDS*1000,elapsed);this.meta.video=elapsed>=MAX_VIDEO_SECONDS*1000?'partial':'captured';}
+        elapsed=Math.max(0,Date.now()-this.startedAt);
+        const value=await this.driver.stopCaseRecording();
+        if(allowed&&this.recording)video=value;
       }catch{if(allowed)this.meta.video='unavailable';}
     }
-
+    // Screen guard again after the native recorder stops; discard on unknown state.
+    allowed=allowed&&!this.options.signal?.aborted&&await this.onKnownFeature();
+    if(this.eligible&&!allowed){this.meta.screenshot='policy';if(this.meta.video!=='disabled')this.meta.video='policy';}
+    if(allowed){
+      try{
+        const value=await this.driver.screenshot();
+        if(this.options.signal?.aborted||!await this.onKnownFeature()){this.meta.screenshot='policy';if(this.meta.video!=='disabled')this.meta.video='policy';video=undefined;}
+        else{this.report.caseMedia('screenshot',value);this.meta.screenshot='captured';}
+      }catch{this.meta.screenshot='unavailable';}
+    }
+    if(video&&(this.options.signal?.aborted||!await this.onKnownFeature())){this.meta.video='policy';video=undefined;}
+    if(video){
+      try{this.report.caseMedia('video',video);this.meta.durationMs=Math.min(MAX_VIDEO_SECONDS*1000,elapsed);this.meta.video=elapsed>=MAX_VIDEO_SECONDS*1000?'partial':'captured';}
+      catch{this.meta.video='unavailable';}
+    }
   }
 }

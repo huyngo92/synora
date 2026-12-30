@@ -15,7 +15,7 @@ const notices=new Set<string>([
   'Evidence suppressed by policy',
 ]);
 const reasons=new Set<string>([
-  'Step deadline exceeded','Run cancelled','Text assertion failed',
+  'Step deadline exceeded','Provider lifecycle action timed out','Provider app stop could not be confirmed','Run cancelled','Text assertion failed',
   'Ambiguous scroll target','Scroll target not found','Selector is ambiguous.',
   'Expected element condition was not met.',
 ]);

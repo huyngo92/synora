@@ -9,7 +9,7 @@ export type Status='queued'|'running'|'passed'|'failed'|'error'|'cancelled';
 export type FailureCategory='assertion'|'execution'|'configuration'|'timeout'|'cancelled'|'unavailable';
 export interface StepResult {id:string;command:string;status:'passed'|'failed'|'error'|'cancelled';durationMs:number;startedAtMs?:number;selectorRef?:string;flowScope?:string;failureCategory?:FailureCategory;error?:string}
 export interface SuiteCaseReport {key:string;runId:string;device:string;flowId:string;status:Status;completed:boolean;phase?:'setup'|'teardown'}
-export interface Summary {runId:string;selection?:{selectedCaseIds?:string[];selectedUser?:string;devices:string[];role?:string;core?:string};suiteRunId?:string;suiteCaseKey?:string;suiteChildren?:SuiteCaseReport[];name:string;flowId:string;device:string;status:Status;startedAt:string;endedAt?:string;sourceHash:string;steps:StepResult[];failureCategory?:FailureCategory;group?:string;sessionLifecycle?:{opened:boolean;closed:boolean;leaseReleased:boolean};plannedSteps?:number;matrix?:{planned:number;completed:number;notRun:number};error?:string;reportHtmlPath?:string;platform?:'android'|'ios';environment?:string;dataset?:string;allureReportPath?:string;allureEvidence?:AllureEvidence[];caseEvidence?:CaseEvidenceMeta;manual?:ManualTrace;manualPlan?:ManualPlan}
+export interface Summary {runId:string;selection?:{selectedCaseIds?:string[];selectedUser?:string;devices:string[];role?:string;core?:string};suiteRunId?:string;suiteCaseKey?:string;phase?:'setup'|'teardown';suiteChildren?:SuiteCaseReport[];name:string;flowId:string;device:string;status:Status;startedAt:string;endedAt?:string;sourceHash:string;steps:StepResult[];failureCategory?:FailureCategory;group?:string;sessionLifecycle?:{opened:boolean;closed:boolean;leaseReleased:boolean;appRestarted?:boolean;appStopped?:boolean;uncertain?:boolean};plannedSteps?:number;matrix?:{planned:number;completed:number;notRun:number};error?:string;reportHtmlPath?:string;platform?:'android'|'ios';environment?:string;dataset?:string;allureReportPath?:string;allureEvidence?:AllureEvidence[];caseEvidence?:CaseEvidenceMeta;manual?:ManualTrace;manualPlan?:ManualPlan}
 const esc=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export class Report {
   readonly dir:string;
@@ -18,7 +18,7 @@ export class Report {
     this.dir=path.join(RESULTS,summary.runId);fs.mkdirSync(this.dir,{recursive:true,mode:0o700});
   }
   event(event:Record<string,unknown>){fs.appendFileSync(path.join(this.dir,'events.jsonl'),JSON.stringify({ts:new Date().toISOString(),...event})+'\n',{mode:0o600});}
-  screenshot(name:string,base64:string,stepId?:string){fs.writeFileSync(path.join(this.dir,name+'.png'),Buffer.from(base64,'base64'),{mode:0o600});if(stepId)this.evidence.push({stepId,file:name+'.png'});}
+  screenshot(name:string,base64:string,stepId?:string){fs.writeFileSync(path.join(this.dir,name+'.png'),mediaBytes(base64,'screenshot'),{mode:0o600,flag:'wx'});if(stepId)this.evidence.push({stepId,file:name+'.png'});}
   caseMedia(kind:CaseMediaKind,base64:string){
     const file=kind==='screenshot'?'case-screenshot.png':'case-recording.mp4';
     const dir=fs.lstatSync(this.dir);if(!fs.lstatSync(RESULTS).isDirectory()||!dir.isDirectory()||(dir.mode&0o077)!==0)throw new Error('Private report directory required');

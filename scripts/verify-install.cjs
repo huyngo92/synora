@@ -31,6 +31,21 @@ import path from 'node:path';
 import {randomBytes,createHash} from 'node:crypto';
 import {spawn,spawnSync} from 'node:child_process';
 import net from 'node:net';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+for(const [name,exports] of [
+ ['@synora-test/core/local-provider',['validateLocalProvider']],
+ ['@synora-test/core/allure',['createLocalEvidence','writeAllure','generateAllure']],
+ ['@synora-test/api',['discoverCollections','runCollection']],
+ ['@synora-test/db',['planTrustedSuite','runTrustedSuite']],
+ ['@synora-test/web',['createWebProvider','runTrustedFlow']],
+ ['@synora-test/mobile/provider',['createMobileProvider','runFlow','runSuite']],
+ ['@synora-test/master',['buildProviderPlan','runWithProviders']]
+]) {
+ const module=require(name);
+ for(const key of exports) assert.equal(typeof module[key],'function',name+' export '+key);
+}
+console.log('Installed trusted provider and evidence entry points: six packages verified.');
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 const c=new Client({name:'release-smoke',version:'1.0.0'});
