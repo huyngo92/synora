@@ -15,6 +15,7 @@ const { PLAYWRIGHT_CLI } = require('../playwright');
  *   synora-test codegen --domain-mapping ./mapping.json
  */
 function run(argv) {
+  require('../local-policy').assertTls(process.cwd(),argv);
   const { url, output, domainMapping, insecure } = _parseArgs(argv);
 
   // Ensure output directory exists before playwright-core tries to write
@@ -26,7 +27,7 @@ function run(argv) {
 
   // Build playwright-core codegen command
   const args = ['codegen', '--target=yaml'];
-  if(insecure)args.push('--ignore-https-errors');
+
 
   if (domainMapping)
     args.push('--domain-mapping', domainMapping);

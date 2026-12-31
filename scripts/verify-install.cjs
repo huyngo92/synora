@@ -6,18 +6,31 @@ if(!process.argv[2])throw Error('Supply the exact candidate directory');
 const rows=JSON.parse(fs.readFileSync(path.join(release,'manifest.json'),'utf8'));
 const names=['core','studio','api','web','db','mobile','master','mcp'];
 if(rows.length!==names.length||!names.every(n=>rows.some(r=>r.name==='@synora-test/'+n)))throw Error('Unexpected package set');
+const version=rows[0].version;if(!/^\d+\.\d+\.\d+$/.test(version)||rows.some(r=>r.version!==version||r.filename!==r.name.replace('@','').replace('/','-')+'-'+version+'.tgz'))throw Error('Mixed or invalid candidate version');
 const files=rows.map(r=>{
   if(!/^synora-test-[a-z]+-[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?\.tgz$/.test(r.filename))throw Error('Unsafe name');
   const f=path.join(release,r.filename);
   const sri='sha512-'+crypto.createHash('sha512').update(fs.readFileSync(f)).digest('base64');
-  if(sri!==r.integrity)throw Error('Tarball integrity mismatch');
+  if(sri!==r.integrity||fs.statSync(f).size!==r.size)throw Error('Tarball integrity mismatch');
   return f;
 });
 const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-install-'));
 const run=(cmd,args,env=process.env)=>{const p=spawnSync(cmd,args,{cwd:dir,stdio:'inherit',timeout:180000,env});if(p.status!==0)throw Error('Clean consumer smoke failed: '+cmd);};
 try{
-  fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
-  run('npm',['install','--ignore-scripts',process.argv.includes('--offline')?'--offline':'--prefer-offline','--no-audit','--no-fund',...files]);
+  if(process.argv.includes('--offline')){
+    const template=JSON.parse(fs.readFileSync(path.join(release,'consumer-lock.template.json'),'utf8'));
+    const count=require('./consumer-lock.cjs').materialize(template,rows,release,dir);
+    console.log('Offline fixture: reviewed lock-derived graph ('+count+' entries); no fresh dependency resolution.');
+    run('npm',['ci','--offline','--omit=dev','--ignore-scripts','--no-audit','--no-fund']);
+  }else{
+    fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
+    run('npm',['install','--ignore-scripts','--prefer-offline','--no-audit','--no-fund',...files]);
+  }
+  for(const name of names){
+    const dirPath=path.join(dir,'node_modules','@synora-test',name),pkg=JSON.parse(fs.readFileSync(path.join(dirPath,'package.json'),'utf8'));
+    if(fs.realpathSync(dirPath)!==dirPath||pkg.name!== '@synora-test/'+name||pkg.version!==version)throw Error('Installed exact version mismatch');
+    for(const field of ['dependencies','peerDependencies','optionalDependencies'])for(const [dependency,pin] of Object.entries(pkg[field]||{}))if(dependency.startsWith('@synora-test/')&&(!names.includes(dependency.slice(13))||pin!==version))throw Error('Installed scoped dependency mismatch');
+  }
   for (const name of ['api','db','mobile','master','web','mcp']) {
     const pkg=JSON.parse(fs.readFileSync(path.join(dir,'node_modules','@synora-test',name,'package.json')));
     const bin=pkg.bin['synora-'+name];
@@ -173,7 +186,8 @@ async function inspect({engine,port,child,state}){
  await css.arrayBuffer();
  if(engine==='master'||engine==='mobile'){
   const health=await fetch(origin+'/health',{redirect:'error',signal:AbortSignal.timeout(5000)});
-  assert.ok(health.ok&&(await health.json()).ok===true,engine+' health failed');
+  const body=await health.json();assert.ok(health.ok&&body.ok===true,engine+' health failed');
+  if(engine==='master')assert.equal(body.version,'${version}',engine+' exact runtime version mismatch');
  }
  console.log('Installed '+engine+' Studio: isolated starter identity and HTML/CSS verified.');
 }

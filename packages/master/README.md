@@ -21,3 +21,5 @@ Open http://127.0.0.1:7736. Connect running test studios in `synora.master.json`
 Use the CLI for repeatable automation: `npx synora-master run smoke.yml --project .`.
 
 License: Apache-2.0 for framework-owned code. Third-party components retain their own licenses.
+
+- [Reviewed workspace and local provider Studio](docs/REVIEWED_WORKSPACE.md)

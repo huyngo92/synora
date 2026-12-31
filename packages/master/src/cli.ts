@@ -10,6 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseScenario, readScenarioText, buildPlan, startRun, RUNS_DIR } from './engine';
+import { prepareExecution, executeMasterRun } from './execution';
 import { Plan, ToolId, ALL_TOOLS } from './types';
 import { stopAllManaged } from './tools';
 import { renderReport } from './report';
@@ -18,7 +19,7 @@ const C = { dim: '\x1b[2m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33
 
 function parseArgs() {
   const a = process.argv.slice(2);
-  const out = { file: '', plan: false, quiet: false, vars: {} as Record<string, string>, tools: {} as Partial<Record<ToolId, boolean>>, only: [] as string[] };
+  const out = { file: '', plan: false, quiet: false, vars: {} as Record<string, string>, tools: {} as Partial<Record<ToolId, boolean>>, only: undefined as string[]|undefined };
   for (let i = 0; i < a.length; i++) {
     const x = a[i];
     if (x === '--plan') out.plan = true;
@@ -28,8 +29,9 @@ function parseArgs() {
       const [k, v] = a[++i].split('=');
       if (!ALL_TOOLS.includes(k as ToolId)) throw new Error(`tool không hợp lệ: ${k}`);
       out.tools[k as ToolId] = !/^(off|false|0|no)$/i.test(v ?? 'on');
-    } else if (x === '--only') out.only = a[++i].split(',').map(s => s.trim()).filter(Boolean);
-    else if (!out.file) out.file = x;
+    } else if (x === '--only') {if(out.only!==undefined||a[i+1]===undefined)throw Error('Specify one selection');out.only = a[++i].split(',').map(s => s.trim());}
+    else if (!out.file && !x.startsWith('--')) out.file = x;
+    else throw Error('Unexpected command argument');
   }
   if (!out.file) throw new Error('Cần đường dẫn kịch bản. VD: npm run scenario -- example-e2e.yml');
   return out;
@@ -54,11 +56,12 @@ async function main() {
   const args = parseArgs();
   const text = readScenarioText(args.file);
   const scenario = parseScenario(text);
-  const plan = buildPlan(scenario, args.tools);
+  const request = {scenario,scenarioFile:path.basename(args.file),trigger:'cli' as const,toolOverrides:args.tools,varOverrides:args.vars,only:args.only};
+  const {plan} = prepareExecution(request);
   printPlan(plan);
   if (args.plan) {if(plan.errors.length) process.exitCode=2; return;}
 
-  const h = startRun({
+  const h = executeMasterRun({
     scenario, scenarioFile: path.basename(args.file), trigger: 'cli',
     toolOverrides: args.tools, varOverrides: args.vars, only: args.only,
     emit(ev) {

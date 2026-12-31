@@ -32,6 +32,7 @@ const { execSync } = require('child_process');
  *   --open                     Auto-open the HTML report after run
  */
 async function run(argv) {
+  require('../local-policy').assertTls(process.cwd(),argv);
   const raw = _parseArgs(argv);
   const opts = configureMedia(raw,raw.allowMediaEvidence);
 
@@ -40,8 +41,7 @@ async function run(argv) {
     process.exit(1);
   }
 
-  // Accept self-signed certs on internal/staging networks
-  if(opts.insecure===true) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
 
   const files = _collectFiles(opts.target);
   if (files.length === 0) {
@@ -58,7 +58,7 @@ async function run(argv) {
   const startedAt = new Date().toISOString();
   const reportInfo = {
     name: path.basename(String(opts.target)).replace(/\.ya?ml$/i, '') || 'Test Report',
-    browser: opts.browser, baseUrl: opts.baseUrl || '', startedAt,
+    browser: opts.browser, baseUrl: '', startedAt,
   };
 
   const pw = require('../playwright').playwright();
@@ -67,7 +67,7 @@ async function run(argv) {
   const browser = await browserType.launch({
     headless: !opts.headed,
     slowMo: opts.slow,
-    ignoreHTTPSErrors: opts.insecure===true,
+    ignoreHTTPSErrors: false,
   });
 
   const results = [];
@@ -89,12 +89,12 @@ async function run(argv) {
     console.log(`▶  Starting: ${name}`);
 
     const media=mediaStore?.case(opts.video!=='off');
-    const {context,page}=await openCaptureContext(browser,{ignoreHTTPSErrors:opts.insecure===true},media);
+    const {context,page}=await openCaptureContext(browser,{ignoreHTTPSErrors:false},media);
     const traceEnabled=await startTrace(context,opts.trace==='on'||opts.trace==='retain-on-failure');
 
     const runner = new YamlRunner({
       timeout: opts.timeout,
-      allowMediaEvidence:opts.mediaEvidence,
+      allowMediaEvidence:opts.mediaEvidence,normalizedDiagnostics:true,
     });
     const startTime = Date.now();
     let passed = false;
@@ -129,9 +129,9 @@ async function run(argv) {
       passed = true;
       console.log(`✅ PASSED: ${name}`);
     } catch (err) {
-      errorMsg = err.message;
+      errorMsg = runner.stepResults.some(s=>s.status==='fail')?'Web step failed':'Web flow execution failed';
       console.error(`❌ FAILED: ${name}`);
-      console.error(`   ${err.message}`);
+      console.error('   '+errorMsg);
     }
 
     if (cdpSession) {
@@ -184,7 +184,8 @@ async function run(argv) {
       const opener = process.platform === 'darwin' ? 'open'
         : process.platform === 'win32' ? 'start ""' : 'xdg-open';
       try {
-        execSync(`${opener} ${JSON.stringify(htmlFile)}`, { stdio: 'ignore' });
+        if(process.platform==='win32')throw Error('Open report manually');
+        const opened=require('node:child_process').spawnSync(opener,[htmlFile],{stdio:'ignore',shell:false});if(opened.status!==0)throw Error('Open report manually');
       } catch {
         console.log(`   Open: ${htmlFile}`);
       }

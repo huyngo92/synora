@@ -3,22 +3,24 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {playwright}=require('../src/playwright');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function localPort(){const s=http.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
-async function start(project,port){
- const p=spawn(process.execPath,[path.resolve(__dirname,'../bin/synora-web.js'),'studio','--project',project,'--port',String(port)],{stdio:'pipe'});
+async function start(project,port,extension){
+ const p=spawn(process.execPath,[path.resolve(__dirname,'../bin/synora-web.js'),'studio','--project',project,'--port',String(port),...(extension?['--local-extension',extension]:[])],{stdio:'pipe'});
  let logs='';p.stdout.on('data',x=>logs+=x);p.stderr.on('data',x=>logs+=x);const base='http://127.0.0.1:'+port;
  for(let i=0;i<80;i++){try{const r=await fetch(base+'/api/suites');if(r.ok)return {p,base};}catch{}if(p.exitCode!==null)break;await sleep(100)}
  p.kill();throw new Error('Studio did not start: '+logs.slice(-1200));
 }
 test('Web Studio generic + project branding, real loopback fixture run and reports', {timeout:120000},async()=>{
- const project=fs.mkdtempSync(path.join(os.tmpdir(),'synora-web-studio-')),flow=path.join(project,'flows'),suites=path.join(flow,'suites','qa');fs.mkdirSync(suites,{recursive:true});
+ const project=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'synora-web-studio-')),flow=path.join(project,'flows'),suites=path.join(flow,'suites','qa');fs.mkdirSync(suites,{recursive:true});
+ const marker=path.join(project,'setup.marker'),extension=path.join(project,'owner.cjs');
+ fs.writeFileSync(extension,'module.exports={version:1,preSteps:{prepare:async()=>require("node:fs").writeFileSync('+JSON.stringify(marker)+',"ready")},excel:async(file,report)=>{const W=require('+JSON.stringify(require.resolve('exceljs'))+').Workbook;const w=new W();w.addWorksheet("Verdicts").addRow([JSON.stringify(report)]);await w.xlsx.writeFile(file);}}');
  const target=http.createServer((_q,r)=>{r.setHeader('Content-Type','text/html');r.end('<!doctype html><title>Fixture</title><h1>Fixture ready</h1><button>Confirm</button>')});await new Promise(r=>target.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+target.address().port;
  fs.writeFileSync(path.join(flow,'example.yml'),`appId: browser\nname: Example local flow\n---\n- openLink: ${url}\n- assertVisible: Fixture ready\n`);
- fs.writeFileSync(path.join(suites,'smoke.yml'),'name: Demo suite\nowner: qa.owner\nconfig:\n  browser: chromium\ngroups:\n  - name: Fixture\n    flows:\n      - ../../example.yml\n');
+ fs.writeFileSync(path.join(suites,'smoke.yml'),'name: Demo suite\npreStep: prepare\nowner: qa.owner\nconfig:\n  browser: chromium\ngroups:\n  - name: Fixture\n    flows:\n      - ../../example.yml\n');
  fs.writeFileSync(path.join(flow,'fixture.json'),'{"demo":"synthetic"}');
  fs.symlinkSync(path.join(flow,'example.yml'),path.join(suites,'invalid.yml'));
  let studio,b;
  try{
-  studio=await start(project,await localPort());const {base}=studio;
+  studio=await start(project,await localPort(),extension);const {base}=studio;
   const listing=await (await fetch(base+'/api/suites')).json();assert.equal(listing.length,1);const item=listing[0];assert.equal(item.name,'Demo suite');assert.deepEqual(item.owner,['qa.owner']);
   assert.equal((await fetch(base+'/api/data-file?path='+encodeURIComponent('../../fixture.json')+'&suiteId='+encodeURIComponent(item.id))).status,200);
   assert.equal((await fetch(base+'/api/data-file?path='+encodeURIComponent('../../../../etc/passwd')+'&suiteId='+encodeURIComponent(item.id))).status,403);
@@ -30,7 +32,7 @@ test('Web Studio generic + project branding, real loopback fixture run and repor
   await page.locator('.suite-card').first().click();await page.locator('#sr-btn-run').waitFor();assert.ok(await page.locator('#w-browser').count());
   const submit=await fetch(base+'/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({suiteId:item.id,browser:'chromium',screenshot:'off',trace:'off'})});assert.ok([200,202].includes(submit.status),await submit.clone().text());const data=await submit.json(),id=data.id||data.runId;assert.ok(id);
   let state;for(let i=0;i<160;i++){await sleep(150);state=await (await fetch(base+'/api/run/'+id+'/status')).json();if(['done','error'].includes(state.status))break;}assert.equal(state.status,'done');assert.equal(state.exitCode,0);assert.equal(state.summary.passed,1);
-  assert.equal((await fetch(base+state.reportHtmlPath)).status,200);assert.equal((await fetch(base+'/api/run/'+id+'/excel')).status,200);
+  assert.equal((await fetch(base+state.reportHtmlPath)).status,200);const xlsx=await fetch(base+'/api/run/'+id+'/excel');assert.equal(xlsx.status,200);const wb=new(require('exceljs').Workbook)();await wb.xlsx.load(Buffer.from(await xlsx.arrayBuffer()));assert.equal(wb.worksheets[0].name,'Verdicts');assert.equal(JSON.parse(wb.worksheets[0].getCell('A1').text).groups[0].cases[0].passed,true);assert.equal(fs.readFileSync(marker,'utf8'),'ready');
   console.log('fixture run + HTML/Excel PASS');
   const pdf=await fetch(base+'/api/run/'+id+'/pdf',{signal:AbortSignal.timeout(60000)});assert.equal(pdf.status,200);assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,4).toString(),'%PDF');
   console.log('PDF PASS');

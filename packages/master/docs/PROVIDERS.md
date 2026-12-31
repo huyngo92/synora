@@ -3,9 +3,7 @@
 Use the programmatic Master API when a project needs private child adapters,
 in-memory raw response/row mappings or a reviewed lifecycle callback. These are
 explicit capabilities of an owner-controlled Node.js process, not plugins loaded
-from a scenario or server request. The normal Studio, CLI, scheduled runner and
-MCP tools **cannot invoke named providers**; their normalized contracts and
-existing shell denial remain unchanged.
+from a scenario or server request. The normal CLI, default Studio, scheduled runner and MCP tools **cannot invoke named providers**. An owner-controlled reviewed Studio or SDK file runner can register explicit callbacks; see [Reviewed local workspace](REVIEWED_WORKSPACE.md). Normalized child contracts and native shell denial remain unchanged.
 
 ## Review and run
 
@@ -109,8 +107,7 @@ entry point. A child response/row sink can retain the required response or rows
 inside the trusted callback closure, then return `{pass, capture}` for the
 reviewed paths. Return a false verdict on child failure; do not publish partially
 captured results. Master never forwards raw response/rows to a Studio endpoint.
-There is no hard dependency on a private child SDK, callback implementation or
-shell interpreter. A `tool:'shell'` provider is a **named trusted function**
+There is no hard dependency on a child SDK, callback implementation or shell interpreter. A `tool:'shell'` provider is a **named trusted function**
 only; `with.command` cannot execute itself. The default YAML/HTTP runner
 continues to reject shell and provider steps.
 

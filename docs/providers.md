@@ -18,8 +18,27 @@ Use the normal Studio, CLI and MCP paths for ordinary, portable tests. The progr
 - Keep raw inputs, rows, API response bodies, credentials and capture values in memory. Report only normalized status and approved safe metadata. Never send raw context to Studio, MCP or Allure for convenience. Use separate locally controlled evidence/report processes if needed.
 - Do not promote tentative capture values to downstream steps until the entire relevant operation has passed. API callbacks may run before final reporting completes; DB callbacks are per successful committed script, not an all-suite transaction.
 - Cancellation or uncertainty blocks further dispatch. DB writes require explicit review, count assertions and a single writable connection per script; cross-database atomic changes and opaque stored procedural programs are not supported by this path. Never claim a rollback after a commit.
-- Mobile provider mode suppresses runner screenshots, video and raw evidence; project-specific evidence can be handled separately with explicit privacy controls. A fake-driver acceptance test does not establish physical-device or authentication compatibility.
+- Mobile provider mode suppresses raw evidence and video, and suppresses screenshots unless an owner-reviewed business-screen callback explicitly approves capture on the exact reviewed target. A fake-driver acceptance test does not establish physical-device or authentication compatibility.
 - Planned, Approved and Full Access MCP modes retain their own policies and never permit private-provider activation via serialized arguments.
+
+## Local bootstrap surfaces (candidate)
+
+These extension points supplement, not replace, the engine-specific scopes above.
+The host selects a local extension explicitly; serialized requests cannot load a
+provider or grant it authority. Exact package versions must be pinned after the
+reviewed release is available.
+
+| Host | Owner-local extension | Explicit boundary |
+|---|---|---|
+| API | CLI/Studio local report extension | Normalized Excel output; raw responses remain only in reviewed programmatic `runCollection`. |
+| Web | CLI/Studio named local pre-steps and report extension | Reviewed local functions; strict TLS; no arbitrary script path from suite input. |
+| DB | Reviewed plan/session APIs and CLI/Studio scope approval | Exact selected scripts, bind/write policy, provider identity and file digest; no remote provider loader or opaque procedure auto-approval. |
+| Mobile | SDK CLI/Studio with in-process provider handle | Explicit exact target review, owner-owned auth/data callbacks and bounded lifecycle. Evidence is limited to approved safe screenshots; no physical-device parity inferred. |
+| Master | SDK file plan/run and reviewed Studio | Digest-reviewed saved scenarios, exact nonempty step selections and named callbacks; unsupported actions fail closed. |
+
+An installed SDK and successful fixture run are not authorization or proof that
+private workloads have migrated. Keep existing project artifacts and explicit
+rollback until independent acceptance validates each mapped workload.
 
 ## Guides
 

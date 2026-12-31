@@ -51,7 +51,7 @@ export interface StepDef {
   id: string;
   name?: string;
   tool: ToolId;
-  /** Named owner-local callback; supported only by the programmatic provider API. */
+  /** Named owner-local callback; supported only by owner-registered provider APIs. */
   provider?: string;
   enabled?: boolean;
   /** Biểu thức điều kiện, VD: "${vars.env} == 'dev'" */
@@ -198,6 +198,8 @@ export interface RunRecord {
   allureReportPath?: string;
   /** Thời điểm vào hàng đợi (khi vượt số run song song) */
   queuedAt?: string;
+  /** Immutable identity of the execution request, never runtime input values. */
+  provenance?: { engine: 'native' | 'providers'; scenarioSha256: string; selectedSteps: string[]; reviewed: boolean };
   /** Tuỳ chọn của lần chạy — dùng để "Chạy lại" đúng cấu hình */
   options?: { toolOverrides?: Partial<Record<ToolId, boolean>>; vars?: Record<string, unknown>; only?: string[] };
 }

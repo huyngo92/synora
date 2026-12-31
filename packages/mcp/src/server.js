@@ -123,7 +123,7 @@ export async function createGateway(options) {
     const schema={type:'object',properties:{},additionalProperties:false};
     tools.set('ai_control_status',{name:'ai_control_status',description:'Return policy mode, remaining attempts, proof expiry and enabled engines without disclosing endpoints or credentials.',inputSchema:schema,validate:ajv.compile(schema),readOnly:true,handler:()=>({...controller.status(),mode:approved?'approved':'test-record'})});
   }
-  const server = new Server({name:'synora-mcp',version:'1.0.2'},{capabilities:{tools:{}}});
+  const server = new Server({name:'synora-mcp',version:'1.0.3'},{capabilities:{tools:{}}});
   server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:[...tools.values()].map(t=>({
     name:t.name,description:t.description,inputSchema:t.inputSchema,
     annotations:{readOnlyHint:t.readOnly,destructiveHint:!t.readOnly,openWorldHint:t.openWorld===true}

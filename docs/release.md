@@ -15,7 +15,9 @@ npm run test:providers
 python3 scripts/scan-source.py
 npm run check:release
 node scripts/verify-install.cjs artifacts/release-REPLACE_WITH_ACTUAL
-# Optional for a fully populated local npm cache: append --offline
+# Optional reproducible offline check with populated cache: append --offline
+# It installs the candidate using the reviewed workspace dependency graph,
+# not a new unrestricted dependency resolution.
 ```
 
 Configure a **private** denylist at `.local/release-scan.json` (git ignored) with a JSON `patterns` array of restricted names, domains, paths and identifiers. Do not paste private terms into public documentation or workflow files. Review all flagged files without exposing their contents; never distribute quarantined packages. Review screenshot pixels manually; text scanning does not OCR images. The scan does not guarantee that all secrets or proprietary material are absent.
@@ -61,13 +63,13 @@ Approve with 2FA in npm or use `npm stage approve <stage-id>`. Alternatively, pu
 Choose a new shared stable version greater than the current version. Prepare the manifests and runtime version markers with the release helper (dry-run by default):
 
 ```sh
-npm run release:version -- 1.0.2
-npm run release:version -- 1.0.2 --apply
+npm run release:version -- 1.0.3
+npm run release:version -- 1.0.3 --apply
 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 npm run test:release-version
 ```
 
-Replace `1.0.2` with the intended version. The helper validates the root and all eight package manifests, exact internal dependency pins, and both runtime version markers before writing; it does not change the lockfile or contact npm. Regenerate the lockfile separately as shown (append `--offline` only if its required metadata is cached), then review the diff and run the complete preflight gates above. Commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
+Replace `1.0.3` with the intended version. The helper validates the root and all eight package manifests, exact internal dependency pins, and both runtime version markers before writing; it does not change the lockfile or contact npm. Regenerate the lockfile separately as shown (append `--offline` only if its required metadata is cached), then review the diff and run the complete preflight gates above. Commit the reviewed changes and push. From Actions choose **Publish Synora packages → Run workflow**, enter the new version, and approve the protected environment. The workflow fails closed on missing denylist, version mismatch, test failure, scan failures, installed package smoke failure or conflicting registry versions. It uploads exact scanned bytes, not a freshly repacked directory.
 
 The registry is not transactional: if publication fails partway, check the published versions. A retry only skips a package with matching dist.integrity; mismatched existing versions abort before uploads. Do not overwrite or unpublish existing versions. OIDC credentials are generated for the authorized release job; no npm token is committed.
 

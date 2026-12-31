@@ -1,5 +1,6 @@
 // Owner-local, programmatic-only transaction runner. Never import this from
-// an HTTP/MCP request handler or accept approval/datasets from an AI request.
+// an unrestricted HTTP/MCP request handler or accept approval/datasets from an AI request.
+// A pre-registered immutable owner-local Studio session may invoke this runner.
 const fs=require('node:fs'),crypto=require('node:crypto'),v8=require('node:v8');
 const p=require('./project'),e=require('./engine');
 const VERSION=1,MAX_ROWS=10000,MAX_STEPS=20000,MAX_CAPTURE_BYTES=8*1024*1024;
@@ -185,9 +186,13 @@ async function runTrustedSuite(project,suiteId,opts={}){
  // The owner must retain an exact independently reviewed plan. This is not a
  // grant, an AI token, or proof that a database is safe to write.
  if(!isRecord(opts.approval)||opts.approval.version!==VERSION||opts.approval.digest!==review.digest)throw Error('Trusted DB plan approval mismatch');
- if(opts.onRawResult!==undefined&&typeof opts.onRawResult!=='function'||opts.onResult!==undefined&&typeof opts.onResult!=='function'||opts.connect!==undefined&&typeof opts.connect!=='function')throw Error('Invalid owner-local hook');
+ if(opts.onRawResult!==undefined&&typeof opts.onRawResult!=='function'||opts.onResult!==undefined&&typeof opts.onResult!=='function'||opts.connect!==undefined&&typeof opts.connect!=='function'||opts.before!==undefined&&typeof opts.before!=='function')throw Error('Invalid owner-local hook');
  const connect=opts.connect??require('./drivers').connect,results=[];
- for(const plan of scriptPlans){
+ for(const [i,plan] of scriptPlans.entries()){
+  if(opts.before){
+    try{check(opts.signal);await opts.before(structuredClone(plan.s),i,scriptPlans.length);check(opts.signal);}
+    catch{results.push({id:plan.s.jestId,name:plan.s.label,status:'FAIL',transactionStatus:'NOT_STARTED',error:'Reviewed run paused or cancelled before script',steps:[],durationMs:0,summary:'0 statements; FAIL'});break;}
+  }
   if(opts.signal?.aborted){results.push({id:plan.s.jestId,name:plan.s.label,status:'FAIL',transactionStatus:'NOT_STARTED',error:'Cancelled before script',steps:[],durationMs:0,summary:'0 statements; FAIL'});break;}
   const started=Date.now(),adapters=new Map(),steps=[],raw=[],budget={bytes:0};
   const result={id:plan.s.jestId,name:plan.s.label,status:'PASS',steps,transactionStatus:'NOT_STARTED'};

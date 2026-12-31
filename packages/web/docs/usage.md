@@ -120,7 +120,7 @@ synora-web codegen --output flows/login.yaml https://example.com
 synora-web codegen --domain-mapping ./mapping.json https://example.com
 ```
 
-> **Lưu ý mạng nội bộ (SSL tự ký):** `synora-web codegen` mặc định xác minh TLS. Chỉ thêm cờ `--insecure` cho certificate test đã được cho phép.
+> **Lưu ý mạng nội bộ (SSL tự ký):** `synora-web codegen` mặc định xác minh TLS. Cấu hình CA tin cậy trên thiết bị; không tắt xác minh TLS.
 
 ---
 

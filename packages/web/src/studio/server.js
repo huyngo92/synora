@@ -49,8 +49,9 @@ function parseServerArgs() {
     const args = process.argv.slice(2);
     let port = 7734;
     let webDir = process.cwd();
-    let maxParallel = 5;
+    let maxParallel = 5;let localExtension;
     for (let i = 0; i < args.length; i++) {
+        if(args[i]==='--local-extension'){if(localExtension!==undefined||!args[i+1])throw Error('One local extension required');localExtension=args[++i];continue;}
         if (args[i] === '--port')
             port = parseInt(args[++i], 10);
         if (args[i] === '--project' || args[i] === '--web-dir')
@@ -60,9 +61,13 @@ function parseServerArgs() {
     }
     if (!Number.isInteger(port) || port < 1 || port > 65535)
         throw new Error('Invalid port');
-    return { port, webDir: fs.realpathSync(webDir), maxParallel: Math.min(16, maxParallel) };
+    return { port, webDir: fs.realpathSync(webDir), maxParallel: Math.min(16, maxParallel),localExtension };
 }
-const { port: PORT, webDir: WEB_TESTING_DIR, maxParallel: MAX_PARALLEL } = parseServerArgs();
+const { port: PORT, webDir: WEB_TESTING_DIR, maxParallel: MAX_PARALLEL,localExtension: LOCAL_EXTENSION } = parseServerArgs();
+const policy=require('../local-policy');policy.assertTls(WEB_TESTING_DIR,process.argv.slice(2));
+const localExtension=policy.loadExtension(LOCAL_EXTENSION);
+const extensionDigest=LOCAL_EXTENSION?require('node:crypto').createHash('sha256').update(fs.readFileSync(LOCAL_EXTENSION)).digest('hex'):undefined;
+const parseOwnedSuite=file=>require('../cli/suite').parseSuiteText(fs.readFileSync(file,'utf8'));
 const FLOWS_DIR = path.join(WEB_TESTING_DIR, 'flows');
 const REPORTS_DIR = path.join(WEB_TESTING_DIR, 'test-results');
 fs.mkdirSync(FLOWS_DIR, { recursive: true, mode: 0o700 });
@@ -320,7 +325,8 @@ function enqueueRun(config, fullContext = null) {
     if (fullContext) {
         fullContext = {...fullContext, digest: aiFull.inspectSuite({root:WEB_TESTING_DIR,item,environment:fullContext.environment,baseUrl:config.baseUrl,branding})};
     }
-    if(item.type==='suite'&&parseSuiteDetail(item.path).preStep&&!branding.allowPreStep&&process.env.SYNORA_ALLOW_PROJECT_PRESTEP!=='1')throw new Error('Project preStep requires allowPreStep:true in synora.config.json');
+    policy.assertTls(WEB_TESTING_DIR,[],config);
+    if(item.type==='suite')policy.assertSuite(WEB_TESTING_DIR,parseOwnedSuite(item.path),fullContext?undefined:localExtension);
     if (config.browser && !['chromium', 'firefox', 'webkit'].includes(config.browser))
         throw new Error('Invalid browser');
     if (config.timeout !== undefined && (!Number.isInteger(config.timeout) || config.timeout < 1 || config.timeout > 300000))
@@ -435,7 +441,8 @@ function launchRun(entry) {
     ];
     if (item.type === 'flow')
         args.push('--custom-report', '--report-dir', path.join(outputDir, 'playwright-report'));
-    if(branding.insecureTLS)args.push('--insecure');
+    policy.assertTls(WEB_TESTING_DIR,[],config);
+    if(item.type==='suite'){policy.assertSuite(WEB_TESTING_DIR,parseOwnedSuite(targetFile),entry.fullContext?undefined:localExtension);if(LOCAL_EXTENSION&&!entry.fullContext){if(require('node:crypto').createHash('sha256').update(fs.readFileSync(LOCAL_EXTENSION)).digest('hex')!==extensionDigest)throw Error('Local extension changed; restart Studio after review');args.push('--local-extension',LOCAL_EXTENSION);}}
     if (config.headed)
         args.push('--headed');
     if (config.browser)
@@ -455,33 +462,6 @@ function launchRun(entry) {
     if (tempYaml)
         entry.tempYaml = tempYaml;
     const appendLine = (line) => store.append(entry, line);
-    if (item.type === 'suite') {
-        const preStep = parseSuiteDetail(item.path).preStep;
-        if (preStep && (branding.allowPreStep || process.env.SYNORA_ALLOW_PROJECT_PRESTEP === '1')) {
-            const preStepPath = path.resolve(path.dirname(item.path), preStep);
-            appendLine(`[Synora Web] Pre-step: node ${path.relative(WEB_TESTING_DIR, preStepPath)}`);
-            if (!insideExisting(WEB_TESTING_DIR, preStepPath) || !fs.existsSync(preStepPath)) {
-                appendLine(`[Synora Web] ⚠ Pre-step script not found — skipping: ${preStepPath}`);
-            }
-            else {
-                const result = (0, child_process_1.spawnSync)(process.execPath, [preStepPath], { cwd: WEB_TESTING_DIR, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 });
-                (result.stdout || '').split('\n').forEach((l) => { if (l)
-                    appendLine(`[Pre-step] ${l}`); });
-                (result.stderr || '').split('\n').forEach((l) => { if (l)
-                    appendLine(`[Pre-step][ERR] ${l}`); });
-                if (result.error) {
-                    appendLine(`[Synora Web] ⚠ Pre-step failed to run: ${result.error.message}`);
-                }
-                else if (result.status !== 0) {
-                    appendLine(`[Synora Web] ⚠ Pre-step exited with code ${result.status} — continuing anyway`);
-                }
-                else {
-                    appendLine(`[Synora Web] ✓ Pre-step done`);
-                }
-            }
-            appendLine('─'.repeat(70));
-        }
-    }
     appendLine(`[Synora Web] Starting: ${item.name}`);
     appendLine(`[Synora Web] Type    : ${item.type}`);
     appendLine(`[Synora Web] File    : ${item.relativePath}`);
@@ -878,7 +858,7 @@ app.post('/api/run', async (req, res) => {
     const config = req.body;
     // Owner-local provider callbacks are intentionally unreachable from HTTP.
     if (!config || typeof config !== 'object' || Array.isArray(config) ||
-        ['provider','onCapture','beforeFlow','initialVars','capturePaths','responseProvider','rawContext'].some(key=>Object.hasOwn(config,key))) {
+        ['provider','onCapture','beforeFlow','initialVars','capturePaths','responseProvider','rawContext','localExtension','preStep','reportAdapter'].some(key=>Object.hasOwn(config,key))) {
         res.status(400).json({ error: 'Invalid Web run request; trusted providers are programmatic only' });
         return;
     }
@@ -886,6 +866,7 @@ app.post('/api/run', async (req, res) => {
         res.status(400).json({ error: 'suiteId is required' });
         return;
     }
+    try{policy.assertTls(WEB_TESTING_DIR,[],config);}catch{res.status(400).json({error:'TLS verification required'});return;}
     try {
         const runId = enqueueRun(config);
         res.json({ runId, status: runRegistry.get(runId).status.status, maxParallel: MAX_PARALLEL });
@@ -1000,7 +981,7 @@ app.post('/api/codegen/start', (req, res) => {
     fs.mkdirSync(path.dirname(absOutput), { recursive: true,mode:0o700 });
     if(!insideTarget(FLOWS_DIR,absOutput)){res.status(400).json({error:'Invalid output path'});return;}
     const args = [PLAYWRIGHT_CLI, 'codegen', '--target', target, '-o', absOutput, '-b', browser];
-    if(branding.insecureTLS)args.push('--ignore-https-errors');
+    try{policy.assertTls(WEB_TESTING_DIR,[],req.body||{});}catch{res.status(400).json({error:'TLS verification required'});return;}
     if (url)
         args.push(url);
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1112,6 +1093,8 @@ app.get('/api/run/:id/excel', async (req, res) => {
         res.status(500).json({ error: 'Failed to parse report.json' });
         return;
     }
+    const custom=await policy.customExcel(localExtension,report);
+    if(custom){res.setHeader('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.setHeader('Content-Disposition','attachment; filename="synora-report.xlsx"');res.send(custom);return;}
     const ExcelJS = require('exceljs');
     const wb = new ExcelJS.Workbook();
     wb.creator = 'synora-test';

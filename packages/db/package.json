@@ -1,6 +1,6 @@
 {
   "name": "@synora-test/db",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "SQL suite runner and local database testing Studio",
   "license": "Apache-2.0",
   "engines": {
@@ -29,8 +29,8 @@
     "studio": "node studio/index.js"
   },
   "dependencies": {
-    "@synora-test/core": "1.0.2",
-    "@synora-test/studio": "1.0.2",
+    "@synora-test/core": "1.0.3",
+    "@synora-test/studio": "1.0.3",
     "csv-parser": "^3.0.0",
     "exceljs": "^4.4.0",
     "express": "^4.21.2",

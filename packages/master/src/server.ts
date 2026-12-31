@@ -47,6 +47,8 @@ import {
 import {
   listScenarioFiles, readScenarioText, parseScenario, scenarioPath, buildPlan, startRun, RunHandle, RUNS_DIR, saveRun, makeRunId, SuiteMeta, RunDependencies,
 } from './engine';
+import { prepareExecution, executeMasterRun } from './execution';
+import { reviewedExecution, reviewedEntry } from './reviewed';
 import { renderReport, sendWebhook } from './report';
 import {exportMasterAllure,masterAllurePath,terminalMaster} from './allure';
 import {generateAllure,removeAllure} from '@synora-test/core/allure';
@@ -84,7 +86,7 @@ function loadRun(id: string): RunRecord | null {
   if (a) return a.handle.run;
   const fp = path.join(RUNS_DIR, `${path.basename(id)}.json`);
   if (!confinedFile(RUNS_DIR,fp)) return null;
-  try { return JSON.parse(fs.readFileSync(fp, 'utf8')) as RunRecord; } catch { return null; }
+  try { const r=JSON.parse(fs.readFileSync(fp, 'utf8')) as RunRecord;return reviewedExecution&&!r.provenance?.reviewed?null:r; } catch { return null; }
 }
 
 type RunBrief = Omit<RunRecord, 'steps' | 'data' | 'log' | 'plan' | 'context'> & { counts: Record<string, number>; enabledSteps: number; queuePosition?: number };
@@ -93,7 +95,7 @@ function brief(r: RunRecord): RunBrief {
   for (const s of r.steps) counts[s.status] = (counts[s.status] ?? 0) + 1;
   return {
     id: r.id, scenarioName: r.scenarioName, scenarioFile: r.scenarioFile, state: r.state, startedAt: r.startedAt, endedAt: r.endedAt,
-    trigger: r.trigger, webhook: r.webhook, counts, queuedAt: r.queuedAt, options: r.options, allureReportPath:masterAllurePath(RUNS_DIR,r),
+    trigger: r.trigger, webhook: r.webhook, provenance:r.provenance, counts, queuedAt: r.queuedAt, options: r.options, allureReportPath:masterAllurePath(RUNS_DIR,r),
     enabledSteps: r.steps.filter(s => s.status !== 'disabled').length,
     queuePosition: r.state === 'queued' ? queueOrder.indexOf(r.id) + 1 : undefined,
   };
@@ -102,7 +104,7 @@ function brief(r: RunRecord): RunBrief {
 function listRuns(limit = 50): RunBrief[] {
   const files = fs.readdirSync(RUNS_DIR).filter(f => /^[A-Za-z0-9_-]{1,100}\.json$/.test(f)&&confinedFile(RUNS_DIR,path.join(RUNS_DIR,f))).sort().reverse().slice(0, limit);
   const fromDisk = files.map(f => { try { return JSON.parse(fs.readFileSync(path.join(RUNS_DIR, f), 'utf8')) as RunRecord; } catch { return null; } })
-    .filter((r): r is RunRecord => !!r);
+    .filter((r): r is RunRecord => !!r&&(!reviewedExecution||r.provenance?.reviewed===true));
   const live = [...[...queued.values()].map(q => q.run), ...[...active.values()].map(a => a.handle.run)];
   const liveIds = new Set(live.map(r => r.id));
   const all = [...live, ...fromDisk.filter(r => !liveIds.has(r.id))];
@@ -114,10 +116,12 @@ function enqueue(params: LaunchParams, onStart?: (h: RunHandle) => void): string
   let id = makeRunId();
   for(let i=0; loadRun(id); i++){if(i>=100)throw Error('Run id unavailable');id=makeRunId();}
   const queuedAt = new Date().toISOString();
-  const plan = buildPlan(params.scenario, params.toolOverrides);
+  const prepared = prepareExecution({scenario:params.scenario,scenarioFile:params.file,trigger:params.trigger,only:params.only,toolOverrides:params.toolOverrides,varOverrides:params.vars});
+  const plan=prepared.plan;
   const run: RunRecord = {
     id, scenarioName: params.scenario.name, scenarioFile: params.file, state: 'queued', startedAt: queuedAt, queuedAt,
     trigger: params.trigger, plan,
+    provenance:{engine:prepared.provider?'providers':'native',scenarioSha256:prepared.digest??createHash('sha256').update(JSON.stringify(params.scenario)).digest('hex'),selectedSteps:plan.steps.filter(s=>s.enabled).map(s=>s.id),reviewed:Boolean(prepared.digest)},
     steps: plan.steps.map(ps => ({ id: ps.id, name: ps.name, tool: ps.tool, attempt: 0, outputs: {}, lines: [], status: ps.enabled ? 'pending' : 'disabled', reason: ps.disabledReason })),
     context: { vars: {}, steps: {} }, data: [], log: [],
     options: { toolOverrides: params.toolOverrides, vars: params.vars, only: params.only },
@@ -134,7 +138,8 @@ function pump(): void {
     const q = queued.get(id);
     queued.delete(id);
     if (!q || q.run.state !== 'queued') continue;
-    const h = launch(q.params, id, q.run.queuedAt, q.clients);
+    let h:RunHandle;
+    try { h = launch(q.params, id, q.run.queuedAt, q.clients); } catch {q.run.state='fail';q.run.endedAt=new Date().toISOString();q.run.log.push('Execution review changed while queued');saveRun(q.run);for(const c of q.clients){try{c.write('data: '+JSON.stringify({type:'run-done',run:q.run})+'\n\n');c.end();}catch{}}continue;}
     for (const fn of q.onStart) try { fn(h); } catch { /* ignore */ }
   }
 }
@@ -160,14 +165,14 @@ function launch(params: LaunchParams, id?: string, queuedAt?: string, clients: S
     const msg = `data: ${JSON.stringify(ev)}\n\n`;
     for (const c of clients) { try { c.write(msg); } catch { /* gone */ } }
   };
-  const handle = startRun({
+  const handle = executeMasterRun({
     scenario: params.scenario, scenarioFile: params.file, trigger: params.trigger, id, queuedAt,
     toolOverrides: params.toolOverrides, varOverrides: params.vars, only: params.only, emit: send,
   },params.dependencies);
   active.set(handle.run.id, { handle, clients });
   send({ type: 'snapshot', run: handle.run });
   handle.done.then(async run => {
-    const wh = await sendWebhook(params.scenario.webhook, run, `http://localhost:${PORT}/api/runs/${run.id}/report`);
+    const wh = await sendWebhook(reviewedExecution?undefined:params.scenario.webhook, run, `http://localhost:${PORT}/api/runs/${run.id}/report`);
     if (wh) { run.webhook = wh; saveRun(run); }
     send({ type: 'run-done', run: stripLines(run) });
     for (const c of clients) { try { c.end(); } catch { /**/ } }
@@ -197,6 +202,7 @@ function stripLines(run: RunRecord): RunRecord {
 }
 
 function bodyScenario(body: { file?: string; text?: string }): { scenario: Scenario; file?: string } {
+  if(reviewedExecution){if(!body.file||body.text!==undefined)throw Error('Saved reviewed scenario required');const saved=reviewedEntry(body.file)!;return {scenario:parseScenario(saved.text),file:body.file};}
   if (body.text) return { scenario: parseScenario(body.text), file: body.file };
   if (body.file) return { scenario: parseScenario(readScenarioText(body.file)), file: path.basename(scenarioPath(body.file)) };
   throw new Error('Cần "file" hoặc "text"');
@@ -205,7 +211,7 @@ function bodyScenario(body: { file?: string; text?: string }): { scenario: Scena
 // ── Schedules ─────────────────────────────────────────────────────────────────
 
 let schedules: ScheduledJob[] = [];
-try { if(schedulesAllowed()&&confinedFile(MASTER_DIR,SCHEDULES_FILE)) schedules = JSON.parse(fs.readFileSync(SCHEDULES_FILE, 'utf8')); } catch { schedules = []; }
+try { if(!reviewedExecution&&schedulesAllowed()&&confinedFile(MASTER_DIR,SCHEDULES_FILE)) schedules = JSON.parse(fs.readFileSync(SCHEDULES_FILE, 'utf8')); } catch { schedules = []; }
 function persistSchedules(): void {
   if(!schedulesAllowed()) throw new Error('Schedules not enabled by manifest');
   fs.mkdirSync(path.dirname(SCHEDULES_FILE), { recursive: true, mode:0o700 });
@@ -215,7 +221,7 @@ function persistSchedules(): void {
 }
 
 let lastTickMinute = -1;
-if(schedulesAllowed()) setInterval(() => {
+if(!reviewedExecution&&schedulesAllowed()) setInterval(() => {
   const now = new Date();
   const minuteKey = Math.floor(now.getTime() / 60000);
   if (minuteKey === lastTickMinute) return;
@@ -245,9 +251,29 @@ if(schedulesAllowed()) setInterval(() => {
 // ── Express ───────────────────────────────────────────────────────────────────
 
 const app = express();
+// Explicit case-sensitive route matching avoids case-folding bypasses of policy.
+if(reviewedExecution)app.enable('case sensitive routing');
 app.disable('x-powered-by');
 app.use(localOnly);
 app.use(express.json({ limit: '5mb' }));
+// Strict owner-controlled mode exposes only reviewed launch, read-only catalog and run cancellation.
+app.use((req,res,next)=>{
+  if(!reviewedExecution)return next();
+  const requestPath=req.path;
+  const readOnly=req.method==='GET'||req.method==='HEAD';
+  const lower=requestPath.toLowerCase();
+  // API routes are an exact allowlist, not a prefix denylist. Reject aliases
+  // (case-folds, trailing slash, encoded segments) before any adapter handler.
+  if(lower==='/api'||lower.startsWith('/api/')){
+    const readPath=['/api/execution-policy','/api/tools','/api/scenarios','/api/runs','/api/history','/api/schedules'].includes(requestPath)
+      || /^\/api\/scenarios\/[A-Za-z0-9][A-Za-z0-9_.-]{0,110}\.ya?ml$/i.test(requestPath)&&requestPath.startsWith('/api/scenarios/')
+      || /^\/api\/runs\/[-A-Za-z0-9_]{1,100}(?:\/(?:brief|stream|report|pdf|allure))?$/.test(requestPath);
+    const allowed=(readOnly&&readPath)||(req.method==='POST'&&['/api/runs','/api/plan'].includes(requestPath))
+      ||(req.method==='DELETE'&&/^\/api\/runs\/[-A-Za-z0-9_]{1,100}$/.test(requestPath));
+    if(!allowed)return res.status(403).json({error:'Reviewed workspace: operation denied'});
+  } else if(!readOnly)return res.status(403).json({error:'Reviewed workspace: operation denied'});
+  next();
+});
 app.get('/assets/master-workbench.css',(_req,res)=>res.sendFile(path.join(PUBLIC_DIR,'assets/master-workbench.css')));
 mountStudio(app,{project:MASTER_DIR,toolLabel:'Master Suite',engineLabel:'Orchestration'});
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown> | unknown) =>
@@ -262,7 +288,8 @@ const toolParam = (req: Request): ToolId => {
   return id;
 };
 
-app.get('/health', (_req, res) => { res.json({ ok: true, version: '1.0.2' }); });
+app.get('/api/execution-policy',(_req,res)=>res.json({reviewed:Boolean(reviewedExecution)}));
+app.get('/health', (_req, res) => { res.json({ ok: true, version: '1.0.3' }); });
 
 // All Full Access routes are denied unless the shared operator-local policy
 // guard authenticates the private AI token and exact Studio/project identity.
@@ -318,7 +345,7 @@ app.delete('/api/ai/full/run/:id',aiWrap((req,res)=>{
 }));
 
 // Tools
-app.get('/api/tools', wrap(async (_req, res) => { res.json(await listTools()); }));
+app.get('/api/tools', wrap(async (_req, res) => { res.json(reviewedExecution?ALL_TOOLS.map(id=>({id,label:id,kind:isServerTool(id)?'server':'builtin',enabled:true,alive:false})):await listTools()); }));
 app.patch('/api/tools/:id', wrap(async (req, res) => {
   const id = toolParam(req);
   const { enabled, autoStart } = req.body as { enabled?: boolean; autoStart?: boolean };
@@ -362,12 +389,12 @@ app.get('/api/tools/:id/items', wrap(async (req, res) => {
 }));
 
 // Scenarios
-app.get('/api/scenarios', wrap((_req, res) => { res.json(listScenarioFiles()); }));
+app.get('/api/scenarios', wrap((_req, res) => { res.json(listScenarioFiles().filter(s=>{if(!reviewedExecution)return true;try{return Boolean(reviewedEntry(s.file));}catch{return false;}})); }));
 app.get('/api/scenarios/:file', wrap((req, res) => {
-  const text = readScenarioText(req.params.file);
+  const text = reviewedExecution?reviewedEntry(req.params.file)!.text:readScenarioText(req.params.file);
   let plan = null; let error: string | undefined;
-  try { plan = buildPlan(parseScenario(text)); } catch (e) { error = (e as Error).message; }
-  res.json({ file: path.basename(scenarioPath(req.params.file)), text, plan, error });
+  try { plan = prepareExecution({scenario:parseScenario(text),scenarioFile:req.params.file,trigger:'ui'}).plan; } catch (e) { error = (e as Error).message; }
+  res.json({ file: path.basename(scenarioPath(req.params.file)), text, plan, error, reviewed:Boolean(reviewedExecution) });
 }));
 app.put('/api/scenarios/:file', wrap((req, res) => {
   const { text } = req.body as { text: string };
@@ -394,12 +421,14 @@ app.delete('/api/scenarios/:file', wrap((req, res) => {
   res.json({ ok: true });
 }));
 app.post('/api/plan', wrap((req, res) => {
-  const { scenario } = bodyScenario(req.body);
-  res.json(buildPlan(scenario, req.body.toolOverrides ?? {}));
+  if(reviewedExecution&&!strictKeys(req.body,['file','only','toolOverrides','vars']))throw Error('Reviewed plan request denied');
+  const { scenario,file } = bodyScenario(req.body);
+  res.json(prepareExecution({scenario,scenarioFile:file,trigger:'ui',toolOverrides:req.body.toolOverrides,varOverrides:req.body.vars,only:req.body.only}).plan);
 }));
 
 // Runs
 app.post('/api/runs', wrap((req, res) => {
+  if(reviewedExecution && !strictKeys(req.body,['file','only','toolOverrides','vars']))throw Error('Reviewed run request denied');
   const { scenario, file } = bodyScenario(req.body);
   const id = enqueue({ scenario, file, trigger: 'ui', toolOverrides: req.body.toolOverrides, vars: req.body.vars, only: req.body.only });
   res.json({ id, status: queued.has(id) ? 'queued' : 'running', maxParallel: MAX_PARALLEL });
@@ -513,7 +542,7 @@ app.delete('/api/schedules/:id', wrap((req, res) => {
 
 app.get('/', (_req, res) => { res.sendFile(path.join(PUBLIC_DIR, 'index.html')); });
 
-app.listen(PORT, '127.0.0.1', () => {
+export const studioServer=app.listen(PORT, '127.0.0.1', () => {
   console.log(`\n  Synora Runner v2 — http://localhost:${PORT}`);
   console.log(`  Scenarios: ${path.join(MASTER_DIR, 'scenarios')}`);
   console.log(`  Lịch chạy: ${schedules.length} · tối đa ${MAX_PARALLEL} kịch bản song song\n`);

@@ -82,7 +82,7 @@ class YamlRunner {
       }
     }
 
-    const opts = { ...this._opts, flowDir, quiet: Boolean(privateFlow), signal: privateFlow?.signal };
+    const opts = { ...this._opts, flowDir, quiet: Boolean(privateFlow)||this._opts.normalizedDiagnostics===true, signal: privateFlow?.signal };
     let stepIdx = 0;
     const totalSteps = steps.length;
 
@@ -99,7 +99,7 @@ class YamlRunner {
       // ── Debug Mode: pause before each step ──────────────────────────────
       const _dbgPauseFile = privateFlow ? undefined : process.env.SYNORA_DEBUG_PAUSE_FILE;
       if (_dbgPauseFile && !fs.existsSync(_dbgPauseFile + '.skip')) {
-        const preview = typeof rawValue === 'string'
+        const preview = opts.normalizedDiagnostics===true ? '' : typeof rawValue === 'string'
           ? rawValue.substring(0, 120)
           : JSON.stringify(rawValue).substring(0, 120);
         // Write step metadata for the UI to read
@@ -129,7 +129,7 @@ class YamlRunner {
         this.stepResults.push({
           index: stepIdx,
           cmd: cmdKey,
-          ...(privateFlow ? {} : { preview: _preview(rawValue) }),
+          ...(privateFlow||opts.normalizedDiagnostics ? {} : { preview: _preview(rawValue) }),
           status: 'pass',
           durationMs: Date.now() - t0,
         });
@@ -148,13 +148,13 @@ class YamlRunner {
         this.stepResults.push({
           index: stepIdx,
           cmd: cmdKey,
-          ...(privateFlow ? {} : { preview: _preview(rawValue) }),
+          ...(privateFlow||opts.normalizedDiagnostics ? {} : { preview: _preview(rawValue) }),
           status: 'fail',
           durationMs: Date.now() - t0,
-          ...(privateFlow ? {} : { error: err.message, screenshot: screenshotPath }),
+          ...(privateFlow ? {} : { error: opts.normalizedDiagnostics?'Web step failed':err.message, screenshot: screenshotPath }),
         });
         if (!privateFlow) process.stdout.write('[SYNORA:STEP] ' + JSON.stringify(this.stepResults[this.stepResults.length - 1]) + '\n');
-        throw new Error(privateFlow ? 'Trusted web step failed' : `Step ${stepIdx} [${cmdKey}] failed: ${err.message}`);
+        throw new Error(privateFlow ? 'Trusted web step failed' : opts.normalizedDiagnostics ? 'Web step failed' : `Step ${stepIdx} [${cmdKey}] failed: ${err.message}`);
       }
     }
     if (privateFlow) {

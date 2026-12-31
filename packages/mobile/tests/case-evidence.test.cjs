@@ -88,3 +88,17 @@ test('Studio run control drives reviewed case evidence on/off through actual que
  }finally{await new Promise(r=>server.close(r));}
 });
 test.after(()=>fs.rmSync(project,{recursive:true,force:true}));
+
+test('reviewed owner provider captures final PASS/FAIL screenshots, never video/auth/unknown screens',async()=>{
+ const {createMobileProvider}=require('../dist/src/provider-api');
+ const provider=createMobileProvider({reviewTarget:r=>r.device==='fixture'&&r.profile.udid===device.udid&&r.environment==='sample',evidence:{verifyBusinessScreen:async()=>true}});
+ for(const [f,settings,expected,status] of [[pass,{},'captured','passed'],[fail,{},'captured','failed'],[pass,{auth:true},'policy','passed'],[transition,{transition:true},'policy','passed']]){
+  const calls=[],r=await runFlow(opts(f,calls,settings,{provider}));
+  assert.equal(r.status,status);assert.equal(r.caseEvidence.screenshot,expected);
+  assert.ok(!calls.includes('start')&&!calls.includes('stop'));
+  if(expected==='captured'){assert.equal(r.caseEvidence.video,'disabled');assert.ok(result(r.runId).results[0].attachments.some(a=>a.type==='image/png'));}
+  else assert.ok(!calls.includes('image'));
+ }
+ const denied=createMobileProvider({reviewTarget:()=>true,evidence:{verifyBusinessScreen:async()=>false}});
+ const calls=[],r=await runFlow(opts(pass,calls,{}, {provider:denied}));assert.equal(r.caseEvidence.screenshot,'policy');assert.ok(!calls.includes('image'));
+});

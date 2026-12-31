@@ -1,3 +1,4 @@
+import {MobileProvider,assertReviewedProvider,assertProviderTarget,resolveProviderDataset,providerState} from './provider';
 import {loadProjectPlugin} from './commands/plugin';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,8 +29,11 @@ function target(input?:string,forceSuite=false){
   return forceSuite||normalized.startsWith('suites/')||isSuitePath(normalized)?suitePath(normalized):yamlPath(FLOWS,normalized);
 }
 function exit(status:string){return status==='passed'?0:status==='failed'?1:status==='cancelled'?130:2;}
-async function main(){
-  const {command,file,options}=parseArgs(process.argv.slice(2));
+export async function runMobileCli(args:string[],provider?:MobileProvider){
+  assertReviewedProvider(provider);
+  const {command,file,options}=parseArgs([...args]);
+  if(provider&&!['validate','run','suite','studio','help'].includes(command))throw new Error('Provider unavailable in AI, recorder or administrative CLI modes');
+  if(provider&&process.env.SYNORA_MOBILE_PLUGIN)throw new Error('Do not combine provider and global plugin');
   if(process.env.SYNORA_MOBILE_PLUGIN){
     if(!['validate','run','suite','studio'].includes(command))throw new Error('Project plugins are available only for explicit human-run validation/execution and Studio');
     loadProjectPlugin(process.env.SYNORA_MOBILE_PLUGIN);
@@ -45,7 +49,7 @@ async function main(){
     console.log('Discovery only; run device-gate and verify the approved device, app and account before opening a session.');
     return 0;
   }
-  if(command==='studio'||command==='record'){const {startServer}=await import('../tools/src/server');startServer(options.port===undefined?undefined:Number(options.port));return undefined;}
+  if(command==='studio'||command==='record'){const {startServer}=await import('../tools/src/server');startServer(options.port===undefined?undefined:Number(options.port),{provider});return undefined;}
   if(command==='mcp'){await import('./mcp/server').then(m=>m.startMcp());return undefined;}
   if(command==='author-ai'){
     const {author,validatePolicy,validateCatalog}=await import('./ai/author');
@@ -78,7 +82,7 @@ async function main(){
   const dataPath=options.data?path.resolve(options.data):undefined;
   const dataFile=dataPath===path.join(ROOT,'data','legacy-synthetic.example.json')&&!fs.existsSync(dataPath)?path.join(ROOT,'data','synthetic','legacy-synthetic.example.json'):dataPath;
   const data=dataFile?vars.parse(JSON.parse(fs.readFileSync(dataFile,'utf8'))):{};
-  const flowValues=()=>{const base=environment(options.env);return options.dataset?{...valuesForDataset(options.env,options.dataset),...businessData(base,data)}:{...base,...data};};
+  const flowValues=()=>{if(provider&&Object.keys(data).length)throw new Error('Provider runtime overrides denied');const base=environment(options.env);return options.dataset?{...(provider&&providerState(provider)?.resolveDataset?{...base,...businessData(base,resolveProviderDataset(provider,options.env,options.dataset))}:valuesForDataset(options.env,options.dataset)),...businessData(base,data)}:{...base,...data};};
   if(command==='device-gate'){
     if(!options.device||!options.env)throw new Error('Device gate requires device and environment');
     const selected=profile(options.device);
@@ -88,13 +92,13 @@ async function main(){
   }
   if(command==='validate'){
     if(isSuitePath(resolved)){
-      const suite=loadSuite(resolved);for(const group of suite.groups)for(const entry of group.flows)validateGraph(resolveSuiteFlow(resolved,entry.file));
-      if(suite.lifecycle)for(const hook of [suite.lifecycle.setup,suite.lifecycle.teardown])validateGraph(resolveSuiteFlow(resolved,hook.file));
+      const suite=loadSuite(resolved,provider);for(const group of suite.groups)for(const entry of group.flows)validateGraph(resolveSuiteFlow(resolved,entry.file),[],{steps:0},provider);
+      if(suite.lifecycle)for(const hook of [suite.lifecycle.setup,suite.lifecycle.teardown])validateGraph(resolveSuiteFlow(resolved,hook.file),[],{steps:0},provider);
       suiteSelection(suite,{device:options.device,env:options.env,dataset:options.dataset});
-      if(options.device||options.env||options.dataset||options.data||selectedCaseIds||options.user)prepareSuite(resolved,{selectedCaseIds,selectedUser:options.user,device:options.device,env:options.env,dataset:options.dataset,data});
+      if(options.device||options.env||options.dataset||options.data||selectedCaseIds||options.user)prepareSuite(resolved,{provider,selectedCaseIds,selectedUser:options.user,device:options.device,env:options.env,dataset:options.dataset,data});
     }else{
-      validateGraph(resolved);
-      if(options.device)prepare(resolved,profile(options.device),flowValues(),catalog);
+      validateGraph(resolved,[],{steps:0},provider);
+      if(options.device){const selected=profile(options.device);assertProviderTarget(provider,options.device,selected,options.env);prepare(resolved,selected,flowValues(),catalog,true,provider);}
     }
     console.log('Valid: '+(isSuitePath(resolved)?suiteRelativePath(resolved):path.relative(FLOWS,resolved)));return 0;
   }
@@ -105,19 +109,19 @@ async function main(){
     if(command==='run'){
       if(!options.device)throw new Error('Required --device <profile>');
       const selected=profile(options.device),values=flowValues();
-      const prepared=prepare(resolved,selected,values,catalog);
-      const result=await withAppiumServers([selected],()=>runFlow({caseEvidence,file:resolved,device:options.device,profile:selected,values,environment:options.env,dataset:options.dataset,catalog,prepared,signal:controller.signal,onEvent:console.log}),controller.signal,{onEvent:console.log});
+      assertProviderTarget(provider,options.device,selected,options.env);const prepared=prepare(resolved,selected,values,catalog,true,provider);
+      const result=await withAppiumServers([selected],()=>runFlow({provider,caseEvidence,file:resolved,device:options.device,profile:selected,values,environment:options.env,dataset:options.dataset,catalog,prepared,signal:controller.signal,onEvent:console.log}),controller.signal,{onEvent:console.log});
       console.log(JSON.stringify(result,null,2));return exit(result.status);
     }
     if(command==='suite'){
-      const result=await runSuite(resolved,{caseEvidence,selectedCaseIds,selectedUser:options.user,device:options.device,env:options.env,dataset:options.dataset,data,signal:controller.signal,onEvent:console.log,
+      const result=await runSuite(resolved,{provider,caseEvidence,selectedCaseIds,selectedUser:options.user,device:options.device,env:options.env,dataset:options.dataset,data,signal:controller.signal,onEvent:console.log,
         withServers:(profiles,run)=>withAppiumServers(profiles,run,controller.signal,{onEvent:console.log})});
       console.log(JSON.stringify(result,null,2));return exit(result.status);
     }
     throw new Error('Unknown command');
   }finally{process.removeListener('SIGINT',cancel);process.removeListener('SIGTERM',cancel);}
 }
-if(require.main===module)main().then(code=>{if(code!==undefined)process.exitCode=code;}).catch(error=>{
+if(require.main===module)runMobileCli(process.argv.slice(2)).then(code=>{if(code!==undefined)process.exitCode=code;}).catch(error=>{
   if(error instanceof Cancelled){console.error('Run cancelled');process.exitCode=130;return;}
   console.error(error instanceof AppiumServerError?error.message:'Command failed: invalid arguments/configuration or infrastructure error. Run validate/doctor and inspect local profiles.');process.exitCode=2;
 });

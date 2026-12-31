@@ -9,6 +9,8 @@ export interface SuiteSessionContext {authProfile:string;credentialSubmitted:boo
 export interface CommandContext {
   suiteSession?:SuiteSessionContext;
   provider?:MobileProvider;
+  /** Limited to an explicitly reviewed authentication setup; retains the same owned lease. */
+  replaceSession?():Promise<DriverFacade>;
   driver:DriverFacade;catalog:Catalog;data:DataContext;signal:AbortSignal;deadline:number;
   evidence(name:string):Promise<void>;
   notice?(message:string):void;
@@ -102,7 +104,9 @@ export async function execute(c:CommandContext,s:Step){
   else if('runScript' in s){
     validateHelper(s.runScript.name,s.runScript.params,undefined,c.provider);
     const helper=c.provider?providerHelper(c.provider,s.runScript.name)!.execute:helpers[s.runScript.name];
-    await helper({...c,notice:message=>{const safe=safeStepNotice(message);if(safe)c.notice?.(safe);},evidence:async()=>{}},s.runScript.params);
+    const scoped={...c,notice:(message:string)=>{const safe=safeStepNotice(message);if(safe)c.notice?.(safe);},evidence:async()=>{}};
+    if(c.replaceSession)scoped.replaceSession=async()=>{const next=await c.replaceSession!();scoped.driver=next;return next;};
+    await helper(scoped,s.runScript.params);
   }
   else throw new Error('Nested flow must be handled by engine');
   check(c.signal,c.deadline);

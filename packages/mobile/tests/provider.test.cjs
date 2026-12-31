@@ -123,3 +123,88 @@ test('resolver/validator exceptions are masked at preflight and async observer r
  assert.equal(result.status,'passed');await new Promise(r=>setImmediate(r));reportDoesNotContain(result.runId,[secret,privateFixture]);
 });
 test.after(()=>fs.rmSync(project,{recursive:true,force:true}));
+
+test('profile binding is exact and extends to environment/target approval before lease or Appium',async()=>{
+ const calls=[],p=owner(calls,[],{reviewTarget:r=>r.device==='demo'&&r.environment==='synthetic'&&r.profile.udid===device.udid&&r.profile.appId===device.appId});
+ const prepared=prepare(standalone,device,{FIXTURE:privateFixture},{},true,p);
+ let acquired=0;
+ for(const changed of [{...device,systemPort:8222},{...device,udid:'different-device'},{...device,allowEvidence:false}]){
+  const result=await runFlow({file:standalone,provider:p,prepared,device:'demo',profile:changed,environment:'synthetic',values:{},catalog:{},lease:()=>{acquired++;return {release(){}}},factory:async()=>driver(calls)});
+  assert.equal(result.status,'error');
+ }
+ assert.equal(acquired,0);
+ assert.throws(()=>require('../dist/src/provider-api').createMobileStudio({provider:owner([])}),/explicit target review/);
+});
+
+test('engine-owned session replacement under the same lease, exact setup and verified logout',async()=>{
+ const calls=[],p=owner(calls,[],{reviewTarget:r=>r.device==='demo'&&r.environment==='synthetic'&&r.profile.udid===device.udid,lifecycle:{
+  restartBefore:true,stopAfter:true,timeoutMs:1000,allowSessionReplacement:true,
+  verifyAuthenticated:async()=>{calls.push('verify-authenticated');return true},
+  verifyLoggedOut:async()=>{calls.push('verify-logged-out');return true}
+ },helpers:{
+  'project.login':{execute:async c=>{calls.push('login');const replaced=await c.replaceSession();assert.equal(replaced,c.driver);await assert.rejects(c.replaceSession());}},
+  'project.business':{execute:async c=>{assert.equal(c.replaceSession,undefined);assert.ok(c.suiteSession.established);calls.push('business')}},
+  'project.logout':{execute:async c=>{assert.ok(c.suiteSession.established);calls.push('logout')}}
+ }});
+ const result=await runSuite(suite,{provider:p,selectedUser:selected},deps(calls));
+ assert.equal(result.status,'passed');assert.equal(result.engine.mode,'owner-provider');
+ assert.deepEqual(calls,['open','terminate','activate','login','close','open','verify-authenticated','close','release','open','business','close','release','open','logout','verify-logged-out','terminate','close','release']);
+ assert.equal(result.summaries[0].sessionLifecycle.sessionReplaced,true);
+ assert.equal(result.summaries[2].sessionLifecycle.loggedOut,true);
+ const root=path.join(project,'test-results',result.runId);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(root,'engine.json'),'utf8')).name,'@synora-test/mobile');
+ assert.ok(fs.readFileSync(path.join(root,'report.html'),'utf8').includes('@synora-test/mobile@'+require('../package.json').version));
+});
+
+test('uncertain replacement failure retains the lease and blocks later device actions',async()=>{
+ const calls=[],p=owner(calls,[],{reviewTarget:()=>true,lifecycle:{allowSessionReplacement:true,timeoutMs:100,verifyAuthenticated:async()=>true,verifyLoggedOut:async()=>true},helpers:{
+  'project.login':{execute:async c=>{await c.replaceSession()}},'project.business':{execute:async()=>calls.push('business')},'project.logout':{execute:async()=>calls.push('logout')}
+ }});
+ let opened=0;
+ const d={...deps(calls),run:o=>runFlow({...o,lease:()=>({release(){calls.push('release')}}),factory:async()=>{if(++opened>1)throw Error(secret);return driver(calls)}})};
+ const result=await runSuite(suite,{provider:p,selectedUser:selected},d);
+ assert.equal(result.status,'error');assert.equal(result.completed,1);
+ assert.equal(result.summaries[0].sessionLifecycle.uncertain,true);assert.equal(result.summaries[0].sessionLifecycle.leaseReleased,false);
+ assert.deepEqual(calls,['close']);
+});
+
+test('provider account metadata exposes only opaque IDs, CLI validation uses exact provider, Studio AI path denied',async()=>{
+ const {createMobileStudio,runMobileCli}=require('../dist/src/provider-api');
+ const p=owner([],[],{reviewTarget:()=>true,lifecycle:{verifyAuthenticated:async()=>true,verifyLoggedOut:async()=>true},listAccounts:()=>[{id:selected,ready:true,datasetIds:['fixture'],label:secret,private:secret}]});
+ const app=createMobileStudio({provider:p,profiles:()=>({demo:device}),profile:()=>device,environment:()=>({BASE_URL:'http://localhost.invalid'})});
+ const server=app.listen(0,'127.0.0.1');
+ try{
+  await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
+  const list=await (await fetch(base+'/api/suites')).json();const scenario=list.find(x=>x.name==='Owner local suite');
+  assert.equal(scenario.users[0].id,selected);assert.equal(scenario.users[0].label,'Test account 1');assert.ok(!JSON.stringify(scenario).includes(secret));
+  assert.equal((await fetch(base+'/api/ai/full/list')).status,403);
+  assert.equal(await runMobileCli(['validate',suite],p),0);
+  await assert.rejects(runMobileCli(['mcp'],p),/Provider unavailable/);
+ }finally{await new Promise(r=>server.close(r));}
+});
+test('actual provider Studio queue uses scoped suite engine, rejects private preview/raw overrides and persists engine history',async()=>{
+ const calls=[],p=owner(calls,[],{reviewTarget:r=>r.environment==='synthetic'&&r.device==='demo'&&r.profile.udid===device.udid,listAccounts:()=>[{id:selected,ready:true,datasetIds:['fixture']}],
+ lifecycle:{verifyAuthenticated:async()=>true,verifyLoggedOut:async()=>true}});
+ const app=require('../dist/src/provider-api').createMobileStudio({provider:p,profiles:()=>({demo:device}),profile:()=>device,environment:()=>({BASE_URL:'http://localhost.invalid'}),run:deps(calls).run,open:async()=>{calls.push('recorder-open');throw Error('unexpected')},capturePreview:async()=>{calls.push('preview');throw Error('unexpected')}});
+ const server=app.listen(0,'127.0.0.1');
+ try{
+  await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
+  const payload={suite,device:'demo',env:'synthetic',dataset:'fixture',selectedUser:selected};
+  const submit=body=>fetch(base+'/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await submit({...payload,data:{PRIVATE_AUTH:'changed'}})).status,400);
+  assert.equal((await fetch(base+'/api/lab/demo/frame')).status,403);
+  assert.equal((await fetch(base+'/api/lab/demo/log')).status,403);
+  for(const [route,method] of [['/API/RECORD/start','POST'],['/Api/Record/start','POST'],['/API/LAB/demo/FRAME','GET'],
+    ['/Api/Lab/demo/Vysor/external','POST'],['/API/LAB/demo/VYSOR/viewer/open','POST'],['/API/LAB/demo/LOG','GET']]){
+    const blocked=await fetch(base+route,{method,...(method==='POST'?{headers:{'content-type':'application/json'},body:JSON.stringify({device:'demo',env:'synthetic'})}:{})});
+    assert.ok([403,404].includes(blocked.status),route+' must be denied');
+  }
+  assert.equal(calls.length,0);
+  const response=await submit(payload);assert.equal(response.status,202);
+  const {runId}=await response.json();let info;
+  for(let i=0;i<100;i++){info=await(await fetch(base+'/api/run/'+runId+'/status')).json();if(['passed','failed','error'].includes(info.status))break;await new Promise(r=>setTimeout(r,10));}
+  assert.equal(info.status,'passed');assert.equal(info.summary.engine.mode,'owner-provider');
+  const history=await(await fetch(base+'/api/runs')).json();assert.equal(history.find(r=>r.id===runId).engine.mode,'owner-provider');
+  reportDoesNotContain(runId,[secret,privateFixture]);
+ }finally{await new Promise(r=>server.close(r));}
+});

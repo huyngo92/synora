@@ -41,6 +41,7 @@ const { generateGroupedHtmlReport, generateGroupedJsonReport } = require('../run
  *         - flows/logout.yaml
  */
 async function run(argv) {
+  const policy=require('../local-policy');policy.assertTls(process.cwd(),argv);
   const opts = _parseArgs(argv);
 
   if (!opts.suiteFile) {
@@ -60,6 +61,14 @@ async function run(argv) {
 
   const suite = _parseSuiteYaml(suiteFile);
   const suiteDir = path.dirname(suiteFile);
+  policy.assertTls(process.cwd(),[],suite.config);
+  const ext=policy.loadExtension(opts.localExtension);
+  if(!suite.groups.length)throw Error('Suite must contain runnable flows');
+  const resolvedGroups=suite.groups.map(g=>{const f=_resolveFlows(g.flows||[],suiteDir);if(!f.length)throw Error('Suite group has no runnable flows');return f;});
+  const digest=file=>require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const flowDigests=suite.preStep===undefined?[]:resolvedGroups.flat().map(f=>[f,digest(f)]);
+  await policy.runPreStep(process.cwd(),suiteFile,suite,ext);
+  if(flowDigests.some(([file,hash])=>digest(file)!==hash))throw Error('Suite flow changed during local preStep');
 
   // Merge: CLI opts > suite config > defaults
   let config = {
@@ -78,7 +87,7 @@ async function run(argv) {
   };
 
   config=configureMedia(config,opts.allowMediaEvidence,Boolean(config.userDataDir));
-  if(config.insecure===true) process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';
+
   if (config.baseUrl)
     process.env.BASE_URL = config.baseUrl;
 
@@ -109,7 +118,7 @@ async function run(argv) {
   const launchOpts = {
     headless: !config.headed,
     slowMo: Number(config.slow) || 0,
-    ignoreHTTPSErrors: config.insecure===true,
+    ignoreHTTPSErrors: false,
   };
 
   // userDataDir → use a persistent browser profile (cookies/localStorage/IndexedDB
@@ -158,7 +167,7 @@ async function run(argv) {
         continue;
       }
 
-      const flows = _resolveFlows(group.flows ?? [], suiteDir);
+      const flows = resolvedGroups[suite.groups.indexOf(group)];
       if (flows.length === 0) {
         console.warn(`⚠  No flows found in group: ${groupName}`);
         groupResults.push({ name: groupName, skipped: false, results: [] });
@@ -185,7 +194,7 @@ async function run(argv) {
       } else if (concurrency === 1 && flows.length>1) {
         // Sequential: share one browser context/page so session state (login cookies)
         // persists across all flows in the group.
-        const sharedContext = await browser.newContext({ignoreHTTPSErrors:config.insecure===true});
+        const sharedContext = await browser.newContext({ignoreHTTPSErrors:false});
         const sharedPage = await sharedContext.newPage();
         const sharedCtx = { context: sharedContext, page: sharedPage };
         if(config.video!=='off')console.warn('Video disabled for shared sequential context; screenshot and trace remain per flow.');
@@ -239,7 +248,7 @@ async function run(argv) {
   const htmlPath = path.join(outputDir, 'report.html');
   generateGroupedHtmlReport(suite.name ?? 'Suite', groupResults, htmlPath, {
     suiteFile: process.env.SYNORA_SUITE_FILE || path.relative(process.cwd(), suiteFile).split(path.sep).join('/'),
-    browser: config.browser, baseUrl: config.baseUrl || '', startedAt,
+    browser: config.browser, baseUrl: '', startedAt,
   });
   console.log(`📊 HTML:    ${path.relative(process.cwd(), htmlPath)}`);
 
@@ -247,7 +256,7 @@ async function run(argv) {
   generateGroupedJsonReport(suite.name ?? 'Suite', groupResults, jsonPath);
   console.log(`📄 JSON:    ${path.relative(process.cwd(), jsonPath)}`);
 
-  if (failed > 0) {
+  if (failed > 0 || total===0) {
     console.log('\nFailed flows:');
     allResults.filter(r => !r.passed).forEach(r => console.log(`  ✗ ${r.name}`));
     process.exit(1);
@@ -264,13 +273,13 @@ async function _runFlow(file, browser, config, outputDir, initialVars = {}, shar
 
   const ownsContext = sharedCtx == null;
   const media=mediaStore?.case(ownsContext&&config.video!=='off');
-  const {context,page}=sharedCtx||await openCaptureContext(browser,{ignoreHTTPSErrors:config.insecure===true},media);
+  const {context,page}=sharedCtx||await openCaptureContext(browser,{ignoreHTTPSErrors:false},media);
   const traceEnabled=await startTrace(context,config.trace==='on'||config.trace==='retain-on-failure');
 
   const runner = new YamlRunner({
     timeout: Number(config.timeout) || 30000,
     initialVars,
-    allowMediaEvidence:config.mediaEvidence,
+    allowMediaEvidence:config.mediaEvidence,normalizedDiagnostics:true,
   });
   const startTime = Date.now();
   let passed = false;
@@ -314,9 +323,9 @@ async function _runFlow(file, browser, config, outputDir, initialVars = {}, shar
     passed = true;
     console.log(`  ✅ PASSED: ${name}`);
   } catch (err) {
-    errorMsg = err.message;
+    errorMsg = runner.stepResults.some(s=>s.status==='fail')?'Web step failed':'Web flow execution failed';
     console.error(`  ❌ FAILED: ${name}`);
-    console.error(`     ${err.message}`);
+    console.error('     '+errorMsg);
   }
 
   const duration = Date.now() - startTime;
@@ -347,6 +356,7 @@ function parseSuiteText(content) {
   const lines = content.split('\n');
 
   const suite = { name: null, config: {}, data: null, groups: [] };
+  let configSeen=false;
   let i = 0;
 
   // Parse top-level scalar: "name: ..."
@@ -358,7 +368,11 @@ function parseSuiteText(content) {
     if (trimmed.startsWith('name:')) {
       suite.name = _scalarVal(trimmed.slice(5));
       i++;
+    } else if (trimmed.startsWith('preStep:')) {
+      if(suite.preStep!==undefined)throw Error('Duplicate preStep');
+      suite.preStep=_scalarVal(trimmed.slice(8));i++;
     } else if (trimmed === 'config:') {
+      if(configSeen)throw Error('Duplicate suite config');configSeen=true;
       i++;
       const block = _collectBlock(lines, i, 2);
       i += block.length;
@@ -409,6 +423,7 @@ function _parseConfigBlock(lines) {
     if (colon < 0) continue;
     const key = t.slice(0, colon).trim();
     const val = _scalarVal(t.slice(colon + 1));
+    if(Object.hasOwn(config,key))throw Error('Duplicate suite config field');
     config[key] = val === 'true' ? true : val === 'false' ? false : isNaN(val) ? val : Number(val);
   }
   return config;
@@ -511,15 +526,15 @@ function _resolveFlows(flowPaths, suiteDir) {
     if (fs.existsSync(abs)) {
       const stat = fs.statSync(abs);
       if (stat.isDirectory()) {
-        fs.readdirSync(abs)
+        const files=fs.readdirSync(abs)
           .filter(f => f.endsWith('.yaml') || f.endsWith('.yml'))
           .sort()
-          .forEach(f => resolved.push(path.join(abs, f)));
+          ;if(!files.length)throw Error('Suite flow directory is empty');files.forEach(f=>resolved.push(path.join(abs,f)));
       } else {
         resolved.push(abs);
       }
     } else {
-      console.warn(`⚠  Flow not found: ${fp}`);
+      throw Error('Suite flow not found');
     }
   }
   return resolved;
@@ -531,12 +546,13 @@ function _resolveFlows(flowPaths, suiteDir) {
 function _parseArgs(argv) {
   const overrides = {};
   let suiteFile = null;
-  let allowMediaEvidence=false;
+  let allowMediaEvidence=false;let localExtension;
 
   let i = 0;
   while (i < argv.length) {
     const arg = argv[i];
-    if (arg === '--insecure') { overrides.insecure = true; }
+    if(arg==='--local-extension'){if(localExtension!==undefined||!argv[i+1])throw Error('One local extension required');localExtension=argv[++i];}
+    else if (arg === '--insecure') { overrides.insecure = true; }
     else if (arg === '--headed') { overrides.headed = true; }
     else if (arg === '--slow') { overrides.slow = parseInt(argv[++i] ?? '500', 10); }
     else if (arg === '--browser') { overrides.browser = argv[++i] ?? 'chromium'; }
@@ -560,7 +576,7 @@ function _parseArgs(argv) {
     i++;
   }
 
-  return { suiteFile, overrides,allowMediaEvidence };
+  return { suiteFile, overrides,allowMediaEvidence,localExtension };
 }
 
 module.exports = { run, parseSuiteText };

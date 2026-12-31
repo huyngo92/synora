@@ -84,7 +84,7 @@ test('Full Access MCP can author and run in selected operator-approved API proje
   const collectionId=Buffer.from('automation/fixture').toString('base64url');
   await call('api_write_request',{collectionId,requestPath:'demo.bru',request:{name:'Create synthetic',method:'POST',urlPath:'/example',expectedStatus:201}});
   assert.match(fs.readFileSync(path.join(col,'demo.bru'),'utf8'),/post \{/);
-  for(const field of ['provider','providerModule','responseProvider','reportAdapter','rawContext','includeHeaders']){
+  for(const field of ['provider','providerModule','responseProvider','reportAdapter','rawContext','includeHeaders','localExtension','providerFile','providerKey']){
    const denied=await c.callTool({name:'api_full_run',arguments:{collectionId,[field]:'./private.cjs'}});
    assert.equal(denied.isError,true);
   }
@@ -100,7 +100,7 @@ test('Full Access MCP can author and run in selected operator-approved API proje
 
 test('Full Access JSON policy cannot grant owner-local providers',t=>{
  const root=project(t),data=config(root,'http://127.0.0.1:17733'),file=policyFile(root,data);
- for(const key of ['providerModule','reportAdapter','responseProvider','rawContext','beforeFlow']){
+ for(const key of ['providerModule','reportAdapter','responseProvider','rawContext','beforeFlow','localExtension','providerFile','providerKey','reviewTarget','preSteps']){
   fs.writeFileSync(file,JSON.stringify({...data,engines:{api:{...data.engines.api,[key]:'./private.cjs'}}}));
   assert.throws(()=>createFullAccess({root,policyFile:file}),/Full Access policy or request rejected/);
  }

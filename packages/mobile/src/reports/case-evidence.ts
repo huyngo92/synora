@@ -2,6 +2,7 @@ import type {PreparedRun,PreparedStep} from '../engine/prepare';
 import type {RunOptions} from '../engine/run';
 import type {Report} from './report';
 import type {DriverFacade} from '../session/driver';
+import {providerState} from '../provider';
 import {concreteStrategies} from '../selectors/resolve';
 
 export const MAX_VIDEO_SECONDS=180;
@@ -24,9 +25,10 @@ export function validMedia(bytes:Buffer,kind:CaseMediaKind){
 }
 // Only audited feature actions, never authentication helpers.
 export const credentialPattern=/(?:password|passwd|passcode|username|login|logout|sign.?in|sign.?out|microsoft|sso|totp|otp|pin(?:key|screen)?|credential|secret|token|mfa|đăng nhập|đăng xuất|mật khẩu|mã xác thực|auth\.)/i;
-export function caseMediaPolicy(o:RunOptions,p:PreparedRun):'disabled'|'policy'|'synthetic'|'reviewed'{
+export function caseMediaPolicy(o:RunOptions,p:PreparedRun):'disabled'|'policy'|'synthetic'|'reviewed'|'provider-reviewed'{
   if(!o.caseEvidence)return 'disabled';
-  if(o.provider||o.phase)return 'policy';
+  if(o.phase)return 'policy';
+  const owner=providerState(o.provider);if(owner&&!owner.evidence)return 'policy';
   if(!o.profile.allowEvidence)return 'policy';
   // Separate explicit human-run policy; existing AI/MCP/recorder permissions remain independent.
   if(o.beforeStep||p.data.hasResolvedSecret||credentialPattern.test(o.file))return 'policy';
@@ -39,7 +41,8 @@ export function caseMediaPolicy(o:RunOptions,p:PreparedRun):'disabled'|'policy'|
     if('launchApp'in s.step||'stopApp'in s.step)return false;
     if('tapOn'in s.step||'inputText'in s.step||'clearText'in s.step||'assertVisible'in s.step||'assertNotVisible'in s.step||'assertText'in s.step||'waitFor'in s.step||'scrollUntilVisible'in s.step)return !!s.selectorRef&&!credentialPattern.test(s.selectorRef);
     return true;
-  }))return 'reviewed';
+  }))return owner?'provider-reviewed':'reviewed';
+  if(owner)return 'policy';
   // Generic reviewed non-sensitive synthetic flows; never authorize unknown helper or raw coordinates.
   if(o.environment==='synthetic'&&o.factory&&o.profile.allowEvidence&&!p.sensitive&&!credentialPattern.test(p.id+' '+p.name)&&p.steps.every(s=>!s.data.hasResolvedSecret&&!credentialPattern.test(JSON.stringify(s.step))&&!s.helperName&&!('tapOn'in s.step&&'point'in s.step.tapOn)&&!('launchApp'in s.step)&&!('stopApp'in s.step)))return 'synthetic';
   return 'policy';
@@ -53,7 +56,7 @@ export class CaseEvidence {
   }
   private async onKnownFeature(){
     if(this.mode==='synthetic')return true;
-    if(this.mode!=='reviewed'||this.options.signal?.aborted||this.prepared.data.hasResolvedSecret)return false;
+    if(!['reviewed','provider-reviewed'].includes(this.mode)||this.options.signal?.aborted||this.prepared.data.hasResolvedSecret)return false;
     // Verify only known business controls. Reject familiar login/PIN/SSO explicitly; never dump hierarchy or text.
     const shown=async(ref:string)=>{
       if(!this.options.catalog[ref])return false;
@@ -66,25 +69,34 @@ export class CaseEvidence {
       for(const ref of this.prepared.caseEvidenceScreenRefs??[])if(await shown(ref)){known=true;break;}
       if(!known)return false;
       for(const ref of Object.keys(this.options.catalog).filter(r=>credentialPattern.test(r)))if(await shown(ref))return false;
+      if(this.mode==='provider-reviewed'){
+        const owner=providerState(this.options.provider),verify=owner?.evidence?.verifyBusinessScreen;
+        if(!verify)return false;
+        const signal=this.options.signal??new AbortController().signal;
+        // Verification is required immediately before/after each capture. No raw hierarchy or callback values are kept.
+        return await verify(Object.freeze({driver:this.driver,catalog:this.options.catalog,signal,deadline:Date.now()+2000}))===true;
+      }
       return true;
     }catch{/* Unknown state: no evidence. */}
     return false;
   }
   async begin(){
-    if(!['synthetic','reviewed'].includes(this.mode)||this.eligible||this.unsafe)return;
+    if(!['synthetic','reviewed','provider-reviewed'].includes(this.mode)||this.eligible||this.unsafe)return;
     if(this.prepared.data.hasResolvedSecret||!await this.onKnownFeature()){this.meta.screenshot='policy';this.meta.video='policy';return;}
     this.eligible=true;
-    if(this.options.profile.allowCaseRecording!==true){this.meta.video='disabled';return;}
+    // Owner-provider recordings remain disabled: a continuous stream may capture an
+    // unexpected authentication screen between before/after checks.
+    if(this.mode==='provider-reviewed'||this.options.profile.allowCaseRecording!==true){this.meta.video='disabled';return;}
     if(!this.driver.startCaseRecording||!this.driver.stopCaseRecording){this.meta.video='unavailable';return;}
     this.recordingAttempted=true;
     try{await this.driver.startCaseRecording(MAX_VIDEO_SECONDS);this.recording=true;this.startedAt=Date.now();}
     catch{this.meta.video='unavailable';}
   }
   async after(item:PreparedStep){
-    if(this.mode==='reviewed'&&this.eligible&&!await this.onKnownFeature())this.unsafe=true;
+    if(['reviewed','provider-reviewed'].includes(this.mode)&&this.eligible&&!await this.onKnownFeature())this.unsafe=true;
   }
   async before(_item:PreparedStep){
-    if(this.mode==='reviewed'&&this.eligible&&!this.unsafe&&!await this.onKnownFeature())this.unsafe=true;
+    if(['reviewed','provider-reviewed'].includes(this.mode)&&this.eligible&&!this.unsafe&&!await this.onKnownFeature())this.unsafe=true;
   }
   async canCaptureStep(){return this.eligible&&!this.unsafe&&!this.options.signal?.aborted&&await this.onKnownFeature();}
   async finish(status:string){

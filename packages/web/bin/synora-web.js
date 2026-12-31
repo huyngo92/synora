@@ -18,7 +18,7 @@ Options for codegen:
   --domain-mapping <file>            Maestro domain mapping JSON file
 
 Options for run:
-  --insecure                         Explicitly allow invalid TLS certificates
+  --local-extension <absolute.cjs>    Reviewed local Studio/suite extension
   --headed                           Run browser in headed mode (visible)
   --slow <ms>                        Slow down each step by <ms> milliseconds
   --browser <chromium|firefox|webkit> Browser to use (default: chromium)
@@ -65,10 +65,10 @@ switch (command) {
     require('../src/cli/codegen').run(args.slice(1));
     break;
   case 'run':
-    require('../src/cli/run').run(args.slice(1));
+    require('../src/cli/run').run(args.slice(1)).catch(e=>{console.error(e.message);process.exitCode=1;});
     break;
   case 'suite':
-    require('../src/cli/suite').run(args.slice(1));
+    require('../src/cli/suite').run(args.slice(1)).catch(e=>{console.error(e.message);process.exitCode=1;});
     break;
   case 'install':
   case 'show-trace': {

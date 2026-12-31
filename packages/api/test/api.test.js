@@ -11,7 +11,7 @@ function project(t){
 test('secure collection discovery and command flags',t=>{
  const {root,dir}=project(t);fs.writeFileSync(path.join(dir,'health.bru'),'meta {}');fs.writeFileSync(path.join(dir,'iterations.csv'),'a\n1');
  const col=M.listCollections(root)[0];assert.equal(col.name,'Local fixture');assert.equal(M.info(root,col).taskCount,1);
- const args=M.argsFor(root,col,{environment:'',dataFilePath:'iterations.csv',iterationCount:1},'out.json');assert.ok(args.includes('--csv-file-path'));assert.ok(!args.includes('--insecure'));assert.throws(()=>M.argsFor(root,col,{taskFilter:'../outside'},'out.json'));
+ const args=M.argsFor(root,col,{environment:'',dataFilePath:'iterations.csv',iterationCount:1},'out.json');assert.ok(args.includes('--csv-file-path'));assert.ok(!args.includes('--insecure'));assert.throws(()=>M.argsFor(root,col,{insecure:true},'out.json'),/TLS/);assert.throws(()=>M.argsFor(root,col,{ignoreHTTPSErrors:true},'out.json'),/TLS/);assert.throws(()=>M.argsFor(root,col,{taskFilter:'../outside'},'out.json'));
  fs.symlinkSync('/etc/passwd',path.join(dir,'bad.bru'));assert.throws(()=>M.argsFor(root,col,{},'out.json'));
 });
 test('legacy environment formats and collection alias retain deterministic selection',t=>{
@@ -41,6 +41,8 @@ test('real Bruno loopback request, report/history transport, Excel, Allure, PDF,
  const json=async (url,opts)=>{const r=await fetch(base+url,opts);return {code:r.status,data:await r.json()}};
  assert.equal((await fetch(base+'/api/collections',{headers:{Origin:'https://external.invalid'}})).status,403);
  let c=(await json('/api/collections')).data[0];
+ for(const bad of [{insecure:true},{insecure:'false'},{insecureTLS:true},{ignoreHTTPSErrors:true},{rejectUnauthorized:false}]){const rejected=await json('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({collectionId:c.id,environment:'',...bad})});assert.equal(rejected.code,400);assert.match(rejected.data.error,/TLS/);}
+ assert.equal((await json('/api/runs')).data.length,0);
  let {data:run}=await json('/api/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({collectionId:c.id,environment:''})});
  assert.ok(run.id);
  for(let i=0;i<120;i++){run=(await json('/api/run/'+run.id+'/status')).data;if(!['running','queued'].includes(run.status))break;await sleep(250)}

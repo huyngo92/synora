@@ -1,6 +1,6 @@
 {
   "name": "@synora-test/mobile",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": false,
   "description": "Mobile automation and local device studio",
   "main": "dist/src/cli.js",
@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
-    "@synora-test/core": "1.0.2",
-    "@synora-test/studio": "1.0.2",
+    "@synora-test/core": "1.0.3",
+    "@synora-test/studio": "1.0.3",
     "allure": "3.34.1",
     "express": "^4.21.2",
     "playwright": "1.58.2",

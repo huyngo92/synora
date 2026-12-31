@@ -19,6 +19,6 @@ test('local provider accepts explicit version-1 callbacks only, freezes validate
  assert.throws(()=>validateLocalProvider({version:1},{required:[]}));
 });
 test('control envelope rejects provider options, does not scan ordinary nested user data',()=>{
- for(const option of ['provider','responseProvider','onRawResult','resolveAccount','beforeFlow','reportAdapter','adapterPath','includeHeaders'])assert.ok(hasLocalProviderOption({[option]:false}));
+ for(const option of ['provider','responseProvider','onRawResult','resolveAccount','beforeFlow','reportAdapter','adapterPath','includeHeaders','localExtension','providerFile','providerKey','reviewTarget','preSteps'])assert.ok(hasLocalProviderOption({[option]:false}));
  assert.equal(hasLocalProviderOption({data:{provider:'fixture'},environment:'qa',requestPaths:['example.bru']}),false);
 });

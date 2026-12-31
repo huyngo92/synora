@@ -467,7 +467,7 @@
     const file = suite.id;
     const d = await ctx.api('GET', '/api/scenarios/' + encodeURIComponent(file));
     const st = { text: d.text, saved: d.text, plan: d.plan, planError: d.error, overrides: {}, tab: 'flow', fstate: { sel: null, side: 'log', showData: true } };
-    const savedOpts = ctx.lsGet('mr-opts:' + file, {});
+    const savedOpts = d.reviewed ? {} : ctx.lsGet('mr-opts:' + file, {});
     el.innerHTML = `
       <div class="cfg-row"><label class="f-label">Bật / tắt tool cho lần chạy này</label><div id="mr-tri"></div></div>
       <div class="cfg-row"><label class="f-label" for="mr-vars">Vars (ghi đè)</label><input id="mr-vars" class="mono" placeholder="sampleId=123456, env=uat" value="${esc(savedOpts.vars || '')}"></div>
@@ -494,11 +494,17 @@
       </div>`;
     const ta = document.getElementById('mr-yaml');
     ta.value = st.text;
+    if (d.reviewed) {
+      ta.readOnly = true;
+      el.querySelectorAll('.cfg-row').forEach(x=>x.hidden=true);
+      below.querySelector('.yaml-actions').hidden=true;
+      below.querySelector('.ref').hidden=true;
+    }
     const fb = flowBlock(document.getElementById('mr-pane-flow'), () => st.plan, () => null, st.fstate);
 
     function paintTri() {
       const used = new Set((st.plan?.steps ?? []).map((s) => s.tool));
-      document.getElementById('mr-tri').innerHTML = TOOLS.filter((t) => used.has(t)).map((t) => {
+      document.getElementById('mr-tri').innerHTML = d.reviewed ? '' : TOOLS.filter((t) => used.has(t)).map((t) => {
         const v = st.overrides[t];
         return `<span class="tri-wrap">${TOOL_SHORT[t]}<span class="tri" data-tri="${t}"><button data-v="" class="${v === undefined ? 'on' : ''}" aria-pressed="${v===undefined}" title="theo cấu hình">auto</button><button data-v="1" class="${v === true ? 'on' : ''}" aria-pressed="${v===true}">on</button><button data-v="0" class="${v === false ? 'on' : ''}" aria-pressed="${v===false}">off</button></span></span>`;
       }).join('') || '<span class="sr-note">—</span>';
@@ -512,7 +518,7 @@
     }
     let planTimer;
     async function refreshPlan() {
-      try { st.plan = await ctx.api('POST', '/api/plan', { text: ta.value, toolOverrides: st.overrides }); st.planError = null; }
+      try { st.plan = await ctx.api('POST', '/api/plan', d.reviewed ? {file} : { text: ta.value, toolOverrides: st.overrides }); st.planError = null; }
       catch (e) { st.planError = e.message; }
       paintTri(); paintNotes(); fb.paint(); ctx.refreshHint();
     }
@@ -565,7 +571,7 @@
     document.getElementById('mr-refq').oninput = loadRef;
     document.getElementById('mr-refitems').addEventListener('click', (e) => { const it = e.target.closest('[data-ins]'); if (it) insert(it.dataset.ins, false); });
     paintTri(); paintNotes();
-    if (st.planError) refreshPlan();
+    if (st.planError && !d.reviewed) refreshPlan();
 
     const readVars = () => {
       const vars = {};
@@ -576,6 +582,7 @@
     window.addEventListener('beforeunload', beforeUnload);
     return {
       getBody: async () => {
+        if (d.reviewed) return {file};
         if (dirty() && !(await save())) return null;
         ctx.lsSet('mr-opts:' + file, { vars: document.getElementById('mr-vars').value });
         const vars = readVars();

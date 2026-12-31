@@ -131,7 +131,7 @@ test('Planned is offline; Approved standing policy records exact PASS automatica
   const {tools}=await approved.listTools();
   assert.ok(!tools.some(x=>/_(write|save|create)_/.test(x.name)));
   for(const e of engines)assert.ok(tools.some(x=>x.name===e+'_trial_and_record'));
-  for(const field of ['provider','providerModule','onRawResult','privateAdapters']){
+  for(const field of ['provider','providerModule','onRawResult','privateAdapters','localExtension','providerFile','providerKey','reviewTarget','preSteps']){
    const denied=await approved.callTool({name:'master_trial_and_record',arguments:{draft:{file:'injected.yml',text:yaml,[field]:'./private.cjs'}}});
    assert.equal(denied.isError,true);
   }

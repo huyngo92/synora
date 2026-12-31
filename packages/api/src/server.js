@@ -15,7 +15,7 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
   if(responseProvider!==undefined)throw Error('Raw responses require the owner-local runCollection API');
   if(reportAdapter!==undefined&&typeof reportAdapter?.excel!=='function')throw Error('Invalid local report adapter');
   project=fs.realpathSync(project);M.safe(project,project,'dir');
-  const brand=readBranding(project);if(brand.footer==='Synora Web Studio')brand.footer='Synora API Studio';
+  const brand=readBranding(project);if(brand.insecureTLS||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('TLS verification must remain enabled');if(brand.footer==='Synora Web Studio')brand.footer='Synora API Studio';
   const results=path.join(project,'test-results');if(!fs.existsSync(results))fs.mkdirSync(results,{mode:0o700});
   M.safe(project,results,'dir');
   const history=path.join(results,'history.json'),runs=new Map(),queue=[];
@@ -40,25 +40,17 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
         if(s.cancelled){s.status='error';append(e,'Run cancelled');return}
         let data;try{data=M.normalizeReport(M.read(rawDir,rawPath),s.collectionName,s.environment,e.source)}catch{}
         if(!data||!data.totalRequests){s.status='error';append(e,'Bruno did not produce request results. Check collection setup and local CLI.');return}
+        fs.rmSync(rawDir,{recursive:true,force:true});rawDir=undefined;
         const {groups,...summary}=data;s.summary=summary;const outcome=code===0||summary.failCount||summary.errorCount?'done':'error';
         // A non-zero exit with no failed requests is an infrastructure error.
         
         atomic(file(s.id,'json'),JSON.stringify(data));s.reportJsonPath='/reports/'+s.id+'.json';
         atomic(file(s.id,'html'),R.html(data,brand));s.reportHtmlPath='/reports/'+s.id+'.html';s.reportPdfPath='/api/run/'+s.id+'/pdf';
         const xlsx=file(s.id,'xlsx');try{
-          let custom=false;
-          if(reportAdapter){
-            const staging=path.join(results,'.excel-'+crypto.randomUUID()+'.xlsx');
-            try{
-              await reportAdapter.excel(staging,structuredClone(data),{
-                owner:e.source?.owner?.slice()||[],startedAt:s.startedAt,endedAt:new Date().toISOString(),evidence:s.id+'.html'
-              });
-              if(fs.statSync(M.safe(results,staging)).size===0)throw Error('Empty workbook');
-              fs.chmodSync(staging,0o600);fs.renameSync(staging,xlsx);custom=true;
-            }catch{append(e,'Custom Excel report unavailable; using standard format')}
-            finally{try{fs.unlinkSync(staging)}catch{}}
-          }
-          if(!custom)await R.excel(xlsx,data);
+          const format=await require('./local-extension').writeExcel(xlsx,data,reportAdapter,{
+            owner:e.source?.owner?.slice()||[],startedAt:s.startedAt,endedAt:new Date().toISOString(),evidence:s.id+'.html'
+          });
+          if(reportAdapter&&format==='standard')append(e,'Custom Excel report unavailable; using standard format');
           s.reportExcelPath='/reports/'+s.id+'.xlsx';
         }catch{append(e,'Excel report unavailable')}
         if(allure.writeAllure(results,s.id,'api',R.cases(data,s),{label:'API collection',runner:'Bruno',environment:s.environment||'Default'}))s.allureReportPath='/reports/allure/'+s.id+'/allure.html';
@@ -69,6 +61,7 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
   async function launch(e){
     const s=e.status;s.status='running';s.startedAt=new Date().toISOString();append(e,'Starting Bruno collection');try{persist()}catch{}
     let temp,raw;try{
+      if(readBranding(project).insecureTLS||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0')throw Error('TLS verification required');
       const c=M.listCollections(project).find(x=>x.id===s.collectionId);if(!c)throw Error('Unavailable');
       temp=fs.mkdtempSync(path.join(results,'.bruno-'));raw=path.join(temp,'report.json');
       const args=M.argsFor(project,c,e.config,raw);e.source={dir:c.dir,review:allure.reviewedTitle,owner:c.owner};
@@ -127,6 +120,7 @@ function makeServer({project=process.cwd(),brunoExecutable='bru',maxParallel=5,r
   function enqueue(q,r,aiFull=false){
     if(q.body&&['responseProvider','reportAdapter','capture','requestPaths','includeHeaders','rawResponse'].some(k=>Object.hasOwn(q.body,k)))return r.status(400).json({error:'Owner-local providers are not available over HTTP'});
     let cfg;try{cfg=aiFull?aiConfig(q.body,q.aiFullPolicy):q.body||{}}catch{return r.status(400).json({error:'Invalid API Full execution arguments'})}
+    if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||Object.entries(cfg).some(([k,v])=>/^(insecure|insecure[-_]?tls|ignore[-_]?https[-_]?errors|rejectUnauthorized|verifySsl|verifyTLS)$/i.test(k)&&(k==='insecure'?v!==false&&v!==undefined:true)))return r.status(400).json({error:'TLS verification required'});
     const c=M.listCollections(project).find(x=>x.id===cfg.collectionId);
     if(!c)return r.status(404).json({error:'Collection not found'});
     if(queue.length>=100)return r.status(429).json({error:'Queue full'});

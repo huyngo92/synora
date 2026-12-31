@@ -87,6 +87,7 @@ export function renderReport(run: RunRecord): string {
   const meta = [
     env ? `<span>Env <b>${esc(env)}</b></span>` : '',
     `<span>Trigger <b>${esc(run.trigger)}</b></span>`,
+    run.provenance ? `<span>Engine <b>${esc(run.provenance.engine)}${run.provenance.reviewed?' · reviewed':''}</b></span><span title="SHA-256">Scenario digest <b class="mono">${esc(run.provenance.scenarioSha256)}</b></span>` : '',
     `<span>Bắt đầu <b>${esc(fmtTime(run.startedAt))}</b></span>`,
     run.endedAt ? `<span>Kết thúc <b>${esc(fmtTime(run.endedAt))}</b></span>` : '',
     `<span>Thời lượng <b>${fmtDuration(durMs)}</b></span>`,

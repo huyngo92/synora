@@ -22,7 +22,7 @@ function validateLocalProvider(provider,{required=[],optional=[]}={}){
  return Object.freeze(contract);
 }
 // These names are control-envelope fields, not arbitrary payload/fixture keys.
-const providerKeys=new Set(['provider','providers','providerModule','providerPath','responseProvider','reportAdapter','rawContext','rawOutput','rawResult','rawRows','transactionProvider','transactionAdapter','accountProvider','authProvider','lifecycleProvider','evidenceProvider','privateAdapter','privateAdapters','privateProvider','privateProviders','adapterModule','adapterPath','onRawResult','onResult','resolveAccount','resolveDataset','resolveAuthProfile','beforeFlow','onCapture','includeHeaders','initialVars']);
+const providerKeys=new Set(['provider','providers','providerModule','providerPath','responseProvider','reportAdapter','rawContext','rawOutput','rawResult','rawRows','transactionProvider','transactionAdapter','accountProvider','authProvider','lifecycleProvider','evidenceProvider','privateAdapter','privateAdapters','privateProvider','privateProviders','adapterModule','adapterPath','onRawResult','onResult','resolveAccount','resolveDataset','resolveAuthProfile','beforeFlow','onCapture','includeHeaders','initialVars','localExtension','local-extension','extensionFile','providerFile','providerKey','provider-key','reviewTarget','listAccounts','verifyBusinessScreen','verifyAuthenticated','verifyLoggedOut','onOutcome','preSteps']);
 function hasLocalProviderOption(object){
  return object!==null&&typeof object==='object'&&Object.keys(object).some(k=>providerKeys.has(k));
 }

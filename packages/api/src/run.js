@@ -20,6 +20,7 @@ function resolveConfig(input,options){
   // Resolve only a canonical existing project and a canonical discovered collection ID.
   // Caller-provided provider objects never come from project JSON or HTTP requests.
   const root=fs.realpathSync(input.project);M.safe(root,root,'dir');
+  if(process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0'||require('@synora-test/core/config').readBranding(root).insecureTLS)throw invalid();
   const col=M.listCollections(root).find(x=>x.id===input.collectionId);
   if(!col)throw invalid();
   const config={...input,insecure:false};delete config.project;delete config.collectionId;

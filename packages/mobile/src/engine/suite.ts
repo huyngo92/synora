@@ -6,12 +6,12 @@ import {environment,profile} from '../data/resolve';
 import {businessData,datasetValues} from '../data/datasets';
 import {runFlow,RunOptions} from './run';
 import {Vars,Profile,Catalog,Suite,selectionId,selectedSuiteCaseIds,suiteCaseId} from '../schema/model';
-import {Report,Summary,Status} from '../reports/report';
+import {Report,Summary,Status,engineProvenance} from '../reports/report';
 import {prepare} from './prepare';
 import {matrixResources} from '../session/lease';
 import {AppiumServerError} from '../platform/appium-server';
 import type {AccountDependencies} from '../auth/user-catalog';
-import {MobileProvider,providerState,resolveProviderDataset,resolveProviderAccount,resolveProviderAuth} from '../provider';
+import {MobileProvider,providerState,resolveProviderDataset,resolveProviderAccount,resolveProviderAuth,assertProviderTarget,profileBinding,assertReviewedProvider} from '../provider';
 import {ProgressSink,createProgressPlan,emitProgress,progressResult,now,terminalProgress} from './progress';
 export interface SuiteOptions {provider?:MobileProvider;selectedUser?:string;selectedCaseIds?:string[];expectedSuiteFingerprint?:string;caseEvidence?:boolean;onProgress?:ProgressSink;device?:string;devices?:string[];env?:string;dataset?:string;data?:Vars;signal?:AbortSignal;onEvent?:(s:string)=>void;onSession?:(device:string,active:boolean,tag?:string)=>void;runId?:string;parallelLimit?:number;withServers?:(profiles:Profile[],run:()=>Promise<void>)=>Promise<void>}
 interface SuiteDependencies {profile:(name:string)=>Profile;environment:(name?:string)=>Vars;catalog:()=>Catalog;dataset?:typeof datasetValues;authProfile?:(name:string)=>Vars;accountCatalog?:AccountDependencies['catalog'];run:(opts:RunOptions)=>Promise<Summary>}
@@ -56,8 +56,9 @@ export function suiteCaseDescriptors(file:string,suite=loadSuite(file)):SuiteCas
 }
 // Resolve and validate the entire matrix before any driver session starts.
 export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependencies=defaults){
-  const owner=providerState(opts.provider);const path=suitePath(file),suite=loadSuite(path,opts.provider);
+  const owner=providerState(opts.provider);if(owner&&deps.run===runFlow)assertReviewedProvider(opts.provider);const path=suitePath(file),suite=loadSuite(path,opts.provider);
   const {env,dataset,devices:selected}=suiteSelection(suite,opts);
+  if(owner?.reviewTarget&&suite.config.account&&(!suite.lifecycle||!owner.lifecycle.verifyAuthenticated||!owner.lifecycle.verifyLoggedOut))throw new Error('Account-bound reviewed suite requires verified login and logout lifecycle');
   const entries=suiteEntries(path,suite);
   // Inactive suites can be validated offline by existing CLI/tests, but never executed.
   const enabled=entries.filter(x=>x.item.enabled!==false);
@@ -66,6 +67,8 @@ export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependen
   const chosen=enabled.filter(x=>!explicit||explicit.includes(x.descriptor.id));
   if(!chosen.length)throw new Error('Select at least one enabled suite case');
   const selectedCaseIds=chosen.map(x=>x.descriptor.id);
+  const selectedProfiles=selected.map(device=>{const p=deps.profile(device);assertProviderTarget(opts.provider,device,p,env);return {device,p};});
+  matrixResources(selectedProfiles.map(x=>x.p));
   const catalog=deps.catalog(),base=deps.environment(env);
   const getDataset=owner?.resolveDataset?(environment:string|undefined,id:string)=>resolveProviderDataset(opts.provider!,environment,id):deps.dataset??datasetValues;
   const data=new Map<string,Vars>();
@@ -87,8 +90,7 @@ export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependen
     if(overlap(auth,base)||overlap(auth,runData)||[...data.values()].some(v=>overlap(auth,v)||overlap(runData,v)))throw new Error('Provider-bound data cannot be overridden');
     for(const {item} of chosen){const values=choose(item.dataset??dataset);if(overlap(item.data,auth)||overlap(item.data,values))throw new Error('Provider-bound data cannot be overridden');}
   }
-  const selectedProfiles=selected.map(device=>({device,p:deps.profile(device)}));
-  matrixResources(selectedProfiles.map(x=>x.p));
+
   function applyBoundaries(jobs:SuiteJob[]):SuiteJob[]{
     if(owner)for(let i=0;i<jobs.length;i++){
       const job=jobs[i];
@@ -113,7 +115,7 @@ export function prepareSuite(file:string,opts:SuiteOptions={},deps:SuiteDependen
     };
     return applyBoundaries([hook('setup'),...cases,hook('teardown')]);
   });
-  const fingerprint=createHash('sha256').update(JSON.stringify([suite.config,suite.lifecycle,selectedAccount?.id,selectedAccount?.bindingFingerprint,owner?[...data]:undefined,chosen.map(x=>[x.descriptor.id,x.group,x.item]),jobs.map(j=>j.map(x=>[x.prepared.id,x.prepared.sourceHash,x.dataset,x.phase]))])).digest('hex');
+  const fingerprint=createHash('sha256').update(JSON.stringify([suite.config,suite.lifecycle,selectedAccount?.id,selectedAccount?.bindingFingerprint,owner?selectedProfiles.map(({device,p})=>[device,profileBinding(p)]):undefined,owner?[...data]:undefined,chosen.map(x=>[x.descriptor.id,x.group,x.item]),jobs.map(j=>j.map(x=>[x.prepared.id,x.prepared.sourceHash,x.dataset,x.phase]))])).digest('hex');
   if(opts.expectedSuiteFingerprint&&opts.expectedSuiteFingerprint!==fingerprint)throw new Error('Suite plan changed after submission; select cases again');
   return {suite,jobs,environment:env,dataset,selectedCaseIds,selectedUser:selectedAccount?.id,fingerprint};
 }
@@ -121,7 +123,7 @@ export function suiteProgressPlan(jobs:SuiteJob[][]){return jobs.flatMap((job,de
 export async function runSuite(file:string,opts:SuiteOptions={},deps:SuiteDependencies=defaults){
   providerState(opts.provider);const path=suitePath(file),suite=loadSuite(path,opts.provider);
   if(!suite.active)throw new Error('Suite inactive; validate on real devices before enabling');
-  const aggregate:Summary={runId:opts.runId??randomUUID(),name:suite.name,manualPlan:suite.manualPlan,flowId:'suite',device:opts.device??'matrix',status:'running',startedAt:new Date().toISOString(),sourceHash:'',steps:[]};
+  const aggregate:Summary={runId:opts.runId??randomUUID(),engine:engineProvenance(!!opts.provider),name:suite.name,manualPlan:suite.manualPlan,flowId:'suite',device:opts.device??'matrix',status:'running',startedAt:new Date().toISOString(),sourceHash:'',steps:[]};
   const report=new Report(aggregate);const summaries:Summary[]=[];const matrix=new Map<string,Summary>();
   let planned=0,halted=false,index=0;
   const emit=(message:string)=>{report.event({line:message});opts.onEvent?.(message);};
@@ -170,6 +172,7 @@ export async function runSuite(file:string,opts:SuiteOptions={},deps:SuiteDepend
       if(aggregate.status==='error'&&summaries.some(s=>s.failureCategory==='unavailable')&&summaries.filter(s=>s.status==='error').every(s=>s.failureCategory==='unavailable')){aggregate.failureCategory='unavailable';aggregate.error='One or more business scenarios were blocked by unavailable preconditions; review case details';}
       aggregate.steps=finished.map(({deviceIndex,flowIndex,result:s})=>({id:`${deviceIndex+1}.${flowIndex+1}`,command:s.flowId,status:s.status as 'passed'|'failed'|'error'|'cancelled',durationMs:s.endedAt?Date.parse(s.endedAt)-Date.parse(s.startedAt):0,error:s.error,failureCategory:s.failureCategory}));
     };
+    for(const job of jobs)assertProviderTarget(opts.provider,job[0].device,job[0].profile,job[0].environment);
     if(opts.withServers)await opts.withServers(jobs.map(job=>job[0].profile),execute);else await execute();
   }catch(error){
     aggregate.status=error instanceof AppiumServerError?'error':opts.signal?.aborted?'cancelled':'error';
@@ -178,5 +181,5 @@ export async function runSuite(file:string,opts:SuiteOptions={},deps:SuiteDepend
     emit(aggregate.error);
   }
   finally{progress({kind:'finish',status:terminalProgress(aggregate.status),at:now()});aggregate.matrix={planned,completed:summaries.length,notRun:Math.max(0,planned-summaries.length)};const finishedIds=new Set(summaries.map(s=>s.runId));aggregate.suiteChildren=[...matrix.values()].map(s=>({key:s.suiteCaseKey!,runId:s.runId,device:s.device,flowId:s.flowId,status:s.status,completed:finishedIds.has(s.runId),...(s.group==='Suite setup'?{phase:'setup' as const}:s.group==='Suite teardown'?{phase:'teardown' as const}:{})}));report.finish([...matrix.values()]);}
-  return {runId:aggregate.runId,name:suite.name,environment:aggregate.environment,dataset:aggregate.dataset,selection:aggregate.selection,status:aggregate.status as Status,reportHtmlPath:aggregate.reportHtmlPath,allureReportPath:aggregate.allureReportPath,planned,completed:summaries.length,notRun:Math.max(0,planned-summaries.length),suiteChildren:aggregate.suiteChildren,summaries,error:aggregate.error};
+  return {runId:aggregate.runId,engine:aggregate.engine,name:suite.name,environment:aggregate.environment,dataset:aggregate.dataset,selection:aggregate.selection,status:aggregate.status as Status,reportHtmlPath:aggregate.reportHtmlPath,allureReportPath:aggregate.allureReportPath,planned,completed:summaries.length,notRun:Math.max(0,planned-summaries.length),suiteChildren:aggregate.suiteChildren,summaries,error:aggregate.error};
 }

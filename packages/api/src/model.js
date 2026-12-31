@@ -64,6 +64,7 @@ function validateTree(root,dir){
   }};walk(dir);
 }
 function argsFor(root,col,config,output){
+  if(!config||typeof config!=='object'||Array.isArray(config)||process.env.NODE_TLS_REJECT_UNAUTHORIZED==='0'||require('@synora-test/core/config').readBranding(root).insecureTLS||Object.entries(config).some(([k,v])=>/^(insecure|insecure[-_]?tls|ignore[-_]?https[-_]?errors|rejectUnauthorized|verifySsl|verifyTLS)$/i.test(k)&&(k==='insecure'?v!==false&&v!==undefined:true)))throw Error('TLS verification required');
   if(!col.active)throw Error('Collection is inactive');
   validateTree(root,col.dir);const inf=info(root,col);
   const env=config.environment||'';
@@ -72,7 +73,6 @@ function argsFor(root,col,config,output){
   if(scope!=='.'&&!inf.folders.includes(scope)&&!inf.requests.includes(scope))throw Error('Invalid scope');
   const args=['run',scope,'-r','--reporter-json',output];
   if(env){const envFile=environmentFiles(root,col.dir).get(env);if(!envFile)throw Error('Invalid environment file');args.push('--env-file',envFile)}
-  if(config.insecure===true)args.push('--insecure');
   if(config.dataFilePath){
     if(!inf.dataFiles.includes(config.dataFilePath))throw Error('Invalid data file');
     args.push('--'+(config.dataFilePath.toLowerCase().endsWith('.csv')?'csv':'json')+'-file-path',safe(root,path.join(col.dir,config.dataFilePath)));

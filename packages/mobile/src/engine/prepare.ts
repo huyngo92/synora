@@ -5,17 +5,17 @@ import {DataContext} from '../data/resolve';
 import {ManualTrace,validateManualMappings} from '../schema/manual';
 import {concrete,concreteStrategies} from '../selectors/resolve';
 import {validateHelper} from '../commands/registry';
-import {MobileProvider,providerState} from '../provider';
+import {MobileProvider,providerState,profileBinding} from '../provider';
 export interface PreparedStep {step:Step;data:DataContext;id:string;selectorRef?:string;helperName?:string;flowScope?:string;caseMediaUnsafe?:boolean;timeoutMs:number;onFailure:'none'|'screenshot'}
 export interface PreparedRun {name:string;id:string;steps:PreparedStep[];data:DataContext;sensitive:boolean;allowEvidence:boolean;caseEvidenceScreenRefs?:string[];manual?:ManualTrace;sourceHash:string}
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 // Prepared objects retain resolved values; tag them in memory so an explicit
 // provider plan cannot be replayed with no provider or a different provider.
-const preparedOwners=new WeakMap<PreparedRun,MobileProvider>();
-export function assertPreparedProvider(plan:PreparedRun,provider?:MobileProvider){
+const preparedOwners=new WeakMap<PreparedRun,{provider:MobileProvider;profile:string}>();
+export function assertPreparedProvider(plan:PreparedRun,provider?:MobileProvider,profile?:Profile){
   providerState(provider);
-  if(preparedOwners.get(plan)!==provider)throw new Error('Prepared provider mismatch');
+  const owner=preparedOwners.get(plan);if(owner?.provider!==provider||owner&&(!profile||owner.profile!==profileBinding(profile)))throw new Error('Prepared provider or target mismatch');
 }
 export function prepare(file:string,p:Profile,values:Vars,catalog:Catalog,allowSecrets=true,provider?:MobileProvider):PreparedRun{
   providerState(provider);
@@ -70,6 +70,6 @@ export function prepare(file:string,p:Profile,values:Vars,catalog:Catalog,allowS
   for(const ref of caseEvidenceScreenRefs??[]){if(!Object.hasOwn(catalog,ref))throw new Error('Unknown case evidence screen reference');concreteStrategies({ref},p.platform,catalog,rootData);}
   validateManualMappings(first.header.manual,steps.map(s=>s.id));
   const prepared={manual:first.header.manual,name:first.header.name,id:first.header.id,steps,data:rootData,sensitive,caseEvidenceScreenRefs,allowEvidence:p.allowEvidence&&!sensitive,sourceHash:hash.digest('hex')};
-  if(provider)preparedOwners.set(prepared,provider);
+  if(provider)preparedOwners.set(prepared,{provider,profile:profileBinding(p)});
   return prepared;
 }

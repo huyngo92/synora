@@ -170,6 +170,7 @@ function validate(opts:ProviderRunOptions):Validated {
     steps.push({def,execute:provider.execute,captures});
   }
   if(Object.keys(review.steps).length!==steps.length)deny('extra reviewed step');
+  if(!steps.some(s=>s.def.enabled!==false))deny('no runnable provider steps');
   const plan:Plan={scenarioName:'Trusted provider scenario',steps:steps.map((s,i)=>({id:'step-'+(i+1),name:'Provider step '+(i+1),tool:s.def.tool,index:i,enabled:s.def.enabled!==false,outputs:[],inputs:[]})),tools:ALL_TOOLS.map(id=>({id,enabled:steps.some(s=>s.def.tool===id&&s.def.enabled!==false),used:steps.some(s=>s.def.tool===id),source:'run'})),dataEdges,errors:[],warnings:[]};
   return {project,steps,initial,stopOnFailure:scenario.stopOnFailure!==false,plan};
 }
@@ -185,7 +186,7 @@ export async function runWithProviders(opts:ProviderRunOptions):Promise<RunRecor
   const v=validate(opts);
   const id='provider-'+randomUUID();
   const startedAt=new Date().toISOString();
-  const run:RunRecord={id,scenarioName:v.plan.scenarioName,state:'running',startedAt,trigger:'cli',plan:v.plan,steps:v.plan.steps.map(s=>({id:s.id,name:s.name,tool:s.tool,status:s.enabled?'pending':'disabled',attempt:0,outputs:{},lines:[]})),context:{vars:{},steps:{}},data:[],log:[]};
+  const run:RunRecord={id,scenarioName:v.plan.scenarioName,state:'running',startedAt,trigger:'cli',provenance:{engine:'providers',scenarioSha256:opts.review.scenarioSha256,selectedSteps:v.plan.steps.filter(s=>s.enabled).map(s=>s.id),reviewed:true},plan:v.plan,steps:v.plan.steps.map(s=>({id:s.id,name:s.name,tool:s.tool,status:s.enabled?'pending':'disabled',attempt:0,outputs:{},lines:[]})),context:{vars:{},steps:{}},data:[],log:[]};
   const tctx:TemplateContext={vars:v.initial,steps:Object.create(null),run:{id,startedAt}};
   const emit=()=>{try{opts.onEvent?.(structuredClone(run));}catch{/* observer is not the execution contract */}};
   emit();
@@ -252,7 +253,7 @@ export async function runWithProviders(opts:ProviderRunOptions):Promise<RunRecor
     if(out.status!=='pass')stop=aborted||cancelled||(v.stopOnFailure&&!def.continueOnError);
     emit();
   }
-  run.state=cancelled||opts.signal?.aborted?'cancelled':run.steps.some(s=>s.status==='fail')?'fail':'pass';
+  run.state=cancelled||opts.signal?.aborted?'cancelled':run.steps.some(s=>s.status==='fail')||!run.steps.some(s=>s.status==='pass')?'fail':'pass';
   run.endedAt=new Date().toISOString();
   // The public record has always been detached from the private data.
   Object.keys(tctx.vars).forEach(k=>delete tctx.vars[k]);Object.keys(tctx.steps).forEach(k=>delete tctx.steps[k]);

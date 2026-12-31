@@ -6,6 +6,8 @@ import {exportMasterAllure,masterAllurePath} from './allure';
 import * as fs   from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
+import { createHash } from 'node:crypto';
+import { reviewedExecution, checkReviewedNative } from './reviewed';
 import {
   Scenario, StepDef, OutputRule, Plan, PlanStep, ToolResolution, ToolId, ALL_TOOLS,
   RunRecord, StepResult, DataEvent, RunEvent, ToolSettings,
@@ -104,6 +106,7 @@ export function buildPlan(
 ): Plan {
   const errors: string[] = [];
   const warnings: string[] = [];
+  if (scenario.active === false) errors.push('Scenario is inactive');
   if (!scenario.name) errors.push('Thiếu "name"');
   if (!Array.isArray(scenario.steps) || !scenario.steps.length) errors.push('Thiếu "steps" (danh sách bước)');
 
@@ -123,12 +126,13 @@ export function buildPlan(
 
   (scenario.steps ?? []).forEach((step, index) => {
     const id = step?.id ?? `step${index + 1}`;
+    if (typeof step?.id !== 'string' || !/^[-A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(step.id)) errors.push('Invalid step ID');
     if (!step?.id) errors.push(`Step #${index + 1} thiếu "id"`);
     if (reservedContextKey(String(id))) errors.push('Reserved step ID');
     if (seenIds.has(id)) errors.push(`Trùng id step "${id}"`);
     seenIds.add(id);
     if (Object.hasOwn(step ?? {}, 'provider')) errors.push('Named providers require the trusted programmatic API');
-    if (step?.tool === 'shell' && step.enabled !== false) errors.push('Shell steps are unsupported');
+    if (step?.tool === 'shell') errors.push('Shell steps are unsupported');
     if (!ALL_TOOLS.includes(step?.tool)) errors.push(`Step "${id}": tool "${step?.tool}" không hợp lệ (${ALL_TOOLS.join('/')})`);
 
     let enabled = true;
@@ -195,6 +199,22 @@ export function buildPlan(
   }
 
   return { scenarioName: scenario.name ?? '(chưa đặt tên)', steps, tools, dataEdges, warnings, errors };
+}
+
+/** Validate selection before any adapter or server readiness callback. */
+export function selectPlan(plan: Plan, only?: string[]): Plan {
+  const enabled = new Set(plan.steps.filter(s => s.enabled).map(s => s.id));
+  if (!enabled.size) plan.errors.push('No runnable scenario steps');
+  if (only !== undefined) {
+    if (!Array.isArray(only) || !only.length || only.some(id => typeof id !== 'string' || !enabled.has(id)) || new Set(only).size !== only.length) {
+      plan.errors.push('Selection must contain unique enabled step IDs');
+    } else {
+      for (const step of plan.steps) if (!only.includes(step.id) && step.enabled) {
+        step.enabled = false; step.disabledReason = 'Not selected';
+      }
+    }
+  }
+  return plan;
 }
 
 // ── Output extraction ─────────────────────────────────────────────────────────
@@ -300,7 +320,11 @@ export interface RunDependencies {
 export function startRun(opts: RunOptions, deps: RunDependencies = {}): RunHandle {
   const { scenario, emit } = opts;
   const settings = deps.settings ?? loadToolSettings();
-  const plan = buildPlan(scenario, opts.toolOverrides, settings);
+  const plan = selectPlan(buildPlan(scenario, opts.toolOverrides, settings), opts.only);
+  const digest = createHash('sha256').update(JSON.stringify(scenario)).digest('hex');
+  let reviewedDigest: string | undefined;
+  if (reviewedExecution && plan.steps.some(s=>s.disabledReason?.includes('(global)')&&(!opts.only||opts.only.includes(s.id))))plan.errors.push('Reviewed tool disabled in local settings');
+  if (reviewedExecution) { try { reviewedDigest = checkReviewedNative(opts.scenarioFile, scenario, opts.only, opts.toolOverrides, opts.varOverrides); } catch { plan.errors.push('Reviewed scenario or selection denied'); } }
   if(Object.keys(opts.varOverrides??{}).some(reservedContextKey))plan.errors.push('Reserved context override name');
   const id = opts.id ?? makeRunId();
   const startedAt = new Date().toISOString();
@@ -308,10 +332,11 @@ export function startRun(opts: RunOptions, deps: RunDependencies = {}): RunHandl
   const run: RunRecord = {
     id, scenarioName: scenario.name, scenarioFile: opts.scenarioFile, state: 'running', startedAt,
     trigger: opts.trigger, plan, queuedAt: opts.queuedAt,
+    provenance: {engine:'native', scenarioSha256:reviewedDigest ?? digest, selectedSteps:plan.steps.filter(s=>s.enabled).map(s=>s.id), reviewed:Boolean(reviewedDigest)},
     options: { toolOverrides: opts.toolOverrides, vars: opts.varOverrides, only: opts.only },
     steps: plan.steps.map(ps => ({
       id: ps.id, name: ps.name, tool: ps.tool, attempt: 0, outputs: {}, lines: [],
-      status: ps.enabled ? 'pending' : 'disabled', reason: ps.disabledReason,
+      status: ps.enabled ? 'pending' : ps.disabledReason==='Not selected'?'skip':'disabled', reason: ps.disabledReason,
     })),
     context: { vars: {}, steps: {} },
     data: [],
@@ -381,14 +406,14 @@ export function startRun(opts: RunOptions, deps: RunDependencies = {}): RunHandl
       if (cancelled) { if (res.status === 'pending') res.status = 'cancelled'; continue; }
       if (!ps.enabled) { emit({ type: 'step-done', stepId: ps.id, step: res }); continue; }
       if (stopped) { res.status = 'skip'; res.reason = 'dừng do step trước fail'; emit({ type: 'step-done', stepId: ps.id, step: res }); continue; }
-      if (opts.only?.length && !opts.only.includes(ps.id)) { res.status = 'skip'; res.reason = 'không nằm trong danh sách chạy'; emit({ type: 'step-done', stepId: ps.id, step: res }); continue; }
+      if (opts.only?.length && !opts.only.includes(ps.id)) { res.status = 'skip'; res.reason = 'Not selected'; emit({ type: 'step-done', stepId: ps.id, step: res }); continue; }
 
       const ok = await runStep(def, res, deadServers);
       if (!ok && !def.continueOnError && scenario.stopOnFailure !== false) stopped = true;
     }
 
     if (cancelled) run.state = 'cancelled';
-    else run.state = run.steps.some(s => s.status === 'fail') ? 'fail' : 'pass';
+    else run.state = run.steps.some(s => s.status === 'fail') || !run.steps.some(s=>s.status==='pass') || (reviewedExecution && plan.steps.some((s,i)=>s.enabled&&run.steps[i].status!=='pass')) ? 'fail' : 'pass';
     return finish();
   })();
 

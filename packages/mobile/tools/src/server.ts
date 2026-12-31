@@ -7,6 +7,8 @@ import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {z} from 'zod/v3';
 import {FLOWS,SUITES,LEGACY_SUITES,ROOT,RESULTS,yamlPath,suitePath,suiteRelativePath,SMOKE_SUITE_ALIAS,SMOKE_SUITE_PATH} from '../../src/paths';
+import {MobileProvider,assertReviewedProvider,assertProviderTarget,discoverProviderAccounts,providerState,resolveProviderDataset,profileBinding} from '../../src/provider';
+import {engineProvenance} from '../../src/reports/report';
 import {loadFlow,loadSuite,loadCatalog,validateGraph,validateDraft} from '../../src/schema/load';
 import {DataContext,environment,environments,profile,profiles} from '../../src/data/resolve';
 import {checkAppiumReady} from '../../src/engine/device-gate';
@@ -54,11 +56,13 @@ function reportPath(id:string,file:string){
   if(!fs.lstatSync(RESULTS).isDirectory()||!fs.lstatSync(dir).isDirectory()||!fs.lstatSync(target).isFile())throw new Error('Invalid report path');
   return target;
 }
-export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof runFlow;profile?:typeof profile;profiles?:typeof profiles;environment?:typeof environment;environments?:typeof environments;dataset?:typeof datasetValues;accountCatalog?:AccountDependencies['catalog'];datasetMetadata?:typeof datasetMetadata;ready?:typeof checkAppiumReady;diagnose?:typeof diagnoseProfile;pool?:StudioServerPool;capturePreview?:PreviewCapture;deviceInfo?:typeof labDeviceInfo;discoverDevices?:typeof discoverUnconfigured;discoverCandidates?:typeof discoverCandidates;enrollDevice?:typeof enrollDevice;leased?:typeof isDeviceLeased;leaseState?:typeof inspectDeviceLease;recoverLease?:typeof reclaimStaleLease;acquireViewerLease?:(p:Profile)=>Lease}={}){
+export function createApp(deps:{provider?:MobileProvider;open?:typeof RecorderSession.open;run?:typeof runFlow;profile?:typeof profile;profiles?:typeof profiles;environment?:typeof environment;environments?:typeof environments;dataset?:typeof datasetValues;accountCatalog?:AccountDependencies['catalog'];datasetMetadata?:typeof datasetMetadata;ready?:typeof checkAppiumReady;diagnose?:typeof diagnoseProfile;pool?:StudioServerPool;capturePreview?:PreviewCapture;deviceInfo?:typeof labDeviceInfo;discoverDevices?:typeof discoverUnconfigured;discoverCandidates?:typeof discoverCandidates;enrollDevice?:typeof enrollDevice;leased?:typeof isDeviceLeased;leaseState?:typeof inspectDeviceLease;recoverLease?:typeof reclaimStaleLease;acquireViewerLease?:(p:Profile)=>Lease}={}){
+  const provider=deps.provider;assertReviewedProvider(provider);
+  if(provider&&projectPluginLoaded())throw new Error('Do not combine provider and global plugin');
   const isLeased=deps.leased??isDeviceLeased;
   const leaseState=deps.leaseState??(deps.leased?((p:Profile)=>isLeased(p)?'unknown' as const:'idle' as const):inspectDeviceLease);
-  const getProfile=deps.profile??profile,getEnvironment=deps.environment??environment,getDataset=deps.dataset??datasetValues;let opening=0;
-  const app=express();const runs=new Map<string,Run>();const lab=new LabReservations();let queuedRetry:ReturnType<typeof setTimeout>|undefined;
+  const getProfile=deps.profile??profile,getEnvironment=deps.environment??environment,getDataset=provider&&providerState(provider)?.resolveDataset?((env:string|undefined,id:string)=>resolveProviderDataset(provider,env,id)):deps.dataset??datasetValues;let opening=0;
+  const app=express();app.enable('case sensitive routing');const runs=new Map<string,Run>();const lab=new LabReservations();let queuedRetry:ReturnType<typeof setTimeout>|undefined;
   const records=new Map<string,RecorderSession>();
   const pool=deps.pool??new StudioServerPool(),diagnostics=cachedDiagnostics(deps.diagnose);
   const managedRun=Boolean(deps.pool)||!deps.run,managedOpen=Boolean(deps.pool)||!deps.open;
@@ -102,7 +106,10 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   app.use(express.json({limit:'512kb'}));
   // Human-run private project code is an explicit local capability, never
   // available through Full Access, even when a valid operator policy exists.
-  app.use('/api/ai/full',(_req,res,next)=>{if(projectPluginLoaded()||hasRegisteredHelpers()){res.status(403).json({error:'AI Full Access unavailable in a project-plugin Studio'});return;}next();});
+  app.use('/api/ai/full',(_req,res,next)=>{if(provider||projectPluginLoaded()||hasRegisteredHelpers()){res.status(403).json({error:'AI Full Access unavailable in a project-plugin Studio'});return;}next();});
+  // Private-provider Studio does not expose interactive recorder, live preview or
+  // mirroring during authentication. Use the separate generic reviewed recorder.
+  app.use((req,res,next)=>{if(provider&&(/^\/api\/record(?:\/|$)/i.test(req.path)||/^\/api\/lab\/[^/]+\/(?:vysor|preview|frame|log)(?:\/|$)/i.test(req.path))){res.status(403).json({error:'Interactive private-provider device viewing disabled'});return;}next();});
   app.use('/api/ai/full',require('@synora-test/core/ai-full').createAiFullGuard({engine:'mobile',projectRoot:ROOT}));
   registerWirelessAdb(app);
   require('@synora-test/studio').mountStudio(app,{project:ROOT,toolLabel:'Mobile Studio',engineLabel:'Appium'});
@@ -110,13 +117,13 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   // Same shared runner route as the API, Web and Database tools.
   app.use('/synora-ui',express.static(studioAssets()));
   app.use(express.static(path.join(PACKAGE_ROOT,'tools/public')));
-  app.get('/health',(_req,res)=>res.json({ok:true}));
+  app.get('/health',(_req,res)=>res.json({ok:true,engine:engineProvenance(!!provider)}));
   app.get('/api/ai/identity',(_req,res)=>res.json({engine:'mobile',projectFingerprint:createHash('sha256').update(fs.realpathSync(ROOT)).digest('hex')}));
-  app.get('/api/devices',(_req,res)=>res.json(Object.entries((deps.profiles??profiles)()).map(([id,p])=>({id,platform:p.platform,configured:!p.udid.startsWith('REPLACE_')&&!p.appId.startsWith('REPLACE_'),allowEvidence:p.allowEvidence,allowLiveView:p.allowLiveView}))));
+  app.get('/api/devices',(_req,res)=>res.json(Object.entries((deps.profiles??profiles)()).map(([id,p])=>({id,platform:p.platform,configured:!p.udid.startsWith('REPLACE_')&&!p.appId.startsWith('REPLACE_'),allowEvidence:p.allowEvidence,allowLiveView:!provider&&p.allowLiveView}))));
   app.get('/api/environments',(_req,res)=>res.json(Object.keys((deps.environments??environments)())));
   app.get('/api/datasets',(_req,res,next)=>{try{res.json((deps.datasetMetadata??datasetMetadata)());}catch(e){next(e);}});
   function discover(suite:boolean,includeArchived=false){
-    const result:{id:string;name:string;relativePath:string;active?:boolean;archived?:boolean;owner?:string[];cases?:SuiteCaseDescriptor[];account?:AccountDiscovery['account'];users?:AccountDiscovery['users'];lifecycle?:{setup:string;teardown:string};tags:string[];env?:string[];dataset?:string;datasets?:string[];devices?:string[];maxParallel?:number;flowDatasets?:{flow:string;dataset:string}[]}[]=[];
+    const result:{id:string;name:string;relativePath:string;active?:boolean;archived?:boolean;owner?:string[];cases?:SuiteCaseDescriptor[];account?:ReturnType<typeof discoverProviderAccounts>['account'];users?:ReturnType<typeof discoverProviderAccounts>['users'];lifecycle?:{setup:string;teardown:string};tags:string[];env?:string[];dataset?:string;datasets?:string[];devices?:string[];maxParallel?:number;flowDatasets?:{flow:string;dataset:string}[]}[]=[];
     const seen=new Set<string>();
     function walk(dir:string){
       let entries:fs.Dirent[];
@@ -136,7 +143,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
         if(seen.has(rel))continue;seen.add(rel);
         // Parameterized migration blocks are callable from runFlow but not standalone scenarios.
         if(!suite&&!isPublicFlowId(rel))continue;
-        try{if(!suite&&fs.lstatSync(full).nlink!==1)continue;if(suite){const s=loadSuite(full);if(s.archived&&!includeArchived)continue;result.push({...discoverSuiteAccounts(s,{dataset:getDataset,catalog:deps.accountCatalog}),archived:s.archived,owner:suiteOwners(s.owner),cases:suiteCaseDescriptors(full,s),lifecycle:s.lifecycle?{setup:s.lifecycle.setup.file,teardown:s.lifecycle.teardown.file}:undefined,id:rel===SMOKE_SUITE_PATH?SMOKE_SUITE_ALIAS:rel,name:s.name,relativePath:rel,active:s.active,tags:s.tags,env:s.config.environment?[s.config.environment]:[],dataset:s.config.dataset,datasets:s.config.datasets,devices:s.config.devices,maxParallel:s.config.maxParallel,flowDatasets:s.groups.flatMap(g=>g.flows.filter(f=>f.dataset).map(f=>({flow:f.file,dataset:f.dataset!})))});}
+        try{if(!suite&&fs.lstatSync(full).nlink!==1)continue;if(suite){const s=loadSuite(full,provider);if(s.archived&&!includeArchived)continue;result.push({...(provider?discoverProviderAccounts(provider,s):discoverSuiteAccounts(s,{dataset:getDataset,catalog:deps.accountCatalog})),archived:s.archived,owner:suiteOwners(s.owner),cases:suiteCaseDescriptors(full,s),lifecycle:s.lifecycle?{setup:s.lifecycle.setup.file,teardown:s.lifecycle.teardown.file}:undefined,id:rel===SMOKE_SUITE_PATH?SMOKE_SUITE_ALIAS:rel,name:s.name,relativePath:rel,active:s.active,tags:s.tags,env:s.config.environment?[s.config.environment]:[],dataset:s.config.dataset,datasets:s.config.datasets,devices:s.config.devices,maxParallel:s.config.maxParallel,flowDatasets:s.groups.flatMap(g=>g.flows.filter(f=>f.dataset).map(f=>({flow:f.file,dataset:f.dataset!})))});}
           else{const f=loadFlow(full);result.push({id:rel,name:f.header.name,relativePath:rel,tags:f.header.tags});}}catch{/* invalid drafts do not appear in discovery */}
       }
     }if(suite){for(const root of [SUITES,LEGACY_SUITES])if(fs.existsSync(root)&&fs.lstatSync(root).isDirectory())walk(root);}else walk(FLOWS);return result;
@@ -200,7 +207,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
       return {flowId:isSuite?'suite':undefined,steps,planned:Number.isInteger(planned)&&planned>=steps.length?planned:undefined,endedAt:typeof item.endedAt==='string'?item.endedAt:undefined};
     };
     const memory=[...runs.values()].reverse().map(r=>({id:r.id,runId:r.id,kind:r.input.suite?'suite':'flow',status:r.status,reportHtmlPath:r.reportHtmlPath,allureReportPath:terminal(r.status)?allureLink(r.id):undefined,
-      name:r.input.suite?suiteRelativePath(r.input.suite):path.relative(FLOWS,r.input.flow!),device:r.input.device??(r.input.suite?r.claim.devices.join(', '):undefined),env:r.input.env,dataset:r.input.dataset,startedAt:r.startedAt,summary:metrics(r.summary,Boolean(r.input.suite)),selection:r.input.suite?historyScope({selectedUser:r.input.selectedUser,devices:r.claim.devices,...r.accountScope}):undefined,waitReason:waitingReason(r)}));
+      name:r.input.suite?suiteRelativePath(r.input.suite):path.relative(FLOWS,r.input.flow!),device:r.input.device??(r.input.suite?r.claim.devices.join(', '):undefined),env:r.input.env,dataset:r.input.dataset,startedAt:r.startedAt,engine:engineProvenance(!!provider),summary:metrics(r.summary,Boolean(r.input.suite)),selection:r.input.suite?historyScope({selectedUser:r.input.selectedUser,devices:r.claim.devices,...r.accountScope}):undefined,waitReason:waitingReason(r)}));
     const saved:HistoryCandidate[]=fs.existsSync(RESULTS)&&fs.lstatSync(RESULTS).isDirectory()?fs.readdirSync(RESULTS,{withFileTypes:true}).filter(d=>d.isDirectory()&&reportId.test(d.name)).flatMap(d=>{
       try{const item=JSON.parse(fs.readFileSync(reportPath(d.name,'summary.json'),'utf8'));return reportStatuses.has(item.status)?[{id:d.name,summary:item}]:[];}catch{return [];}
     }):[];
@@ -208,7 +215,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
     const includeCases=req.query.includeCaseReports==='true';
     const history=saved.filter(({id})=>!runs.has(id)&&(includeCases||!owners.has(id))).map(({id,summary:item})=>{
       const suiteRunId=owners.get(id),kind=item.flowId==='suite'?'suite':suiteRunId?'suite-case':'flow';
-      return {id,runId:id,kind,suiteRunId,status:item.status,reportHtmlPath:'/reports/'+id+'/report.html',allureReportPath:allureLink(id),name:typeof item.name==='string'?item.name:undefined,device:typeof item.device==='string'?item.device:undefined,env:typeof item.environment==='string'?item.environment:undefined,dataset:typeof item.dataset==='string'?item.dataset:undefined,startedAt:typeof item.startedAt==='string'?item.startedAt:undefined,summary:metrics(item,kind==='suite'),selection:kind==='suite'?historyScope(item.selection):undefined};
+      return {id,runId:id,kind,suiteRunId,status:item.status,reportHtmlPath:'/reports/'+id+'/report.html',allureReportPath:allureLink(id),name:typeof item.name==='string'?item.name:undefined,device:typeof item.device==='string'?item.device:undefined,env:typeof item.environment==='string'?item.environment:undefined,dataset:typeof item.dataset==='string'?item.dataset:undefined,startedAt:typeof item.startedAt==='string'?item.startedAt:undefined,engine:item.engine?.name==='@synora-test/mobile'&&/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][A-Za-z0-9.-]+)?$/.test(item.engine.version)&&['generic','owner-provider'].includes(item.engine.mode)?{name:item.engine.name,version:item.engine.version,mode:item.engine.mode}:undefined,summary:metrics(item,kind==='suite'),selection:kind==='suite'?historyScope(item.selection):undefined};
     });
     const parent=includeCases&&typeof req.query.suiteRunId==='string'?req.query.suiteRunId:undefined;
     if(parent&&!reportId.test(parent)){res.status(400).json({error:'Invalid suite run ID'});return;}
@@ -218,7 +225,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   const route=(fn:(req:Request,res:Response)=>unknown)=>(req:Request,res:Response,next:NextFunction)=>{Promise.resolve().then(()=>fn(req,res)).catch(next);};
   app.get('/api/readiness',route(async(req,res)=>{
     const {device,env}=z.object({device:z.string().min(1),env:z.string().min(1)}).strict().parse(req.query);
-    let selected;try{selected=getProfile(device);}catch{res.json({profile:false,appium:false,credentials:'unknown',totp:'manual',evidence:false,...unconfigured});return;}
+    let selected;try{selected=getProfile(device);assertProviderTarget(provider,device,selected,env);}catch{res.json({profile:false,appium:false,credentials:'unknown',totp:'manual',evidence:false,...unconfigured});return;}
     const credentials='unknown',totpStatus='manual';
     const [appium,details]=await Promise.all([(deps.ready??checkAppiumReady)(selected).then(()=>true,()=>false),diagnostics(selected)]);
     res.json({profile:true,appium,credentials,totp:totpStatus,evidence:selected.allowEvidence&&env==='synthetic',...details,
@@ -235,7 +242,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
       const [detail,info,ready]=await Promise.all([diagnostics(p,refresh),deviceInfo(p,refresh), (deps.ready??checkAppiumReady)(p).then(()=>true,()=>false)]);
       const server=pool.diagnostics(p),owner=lab.owner(p),leased=isLeased(p),leaseStatus=leaseState(p),state=attributedSession(id,p),active=state&&activeSessions.get(id)===state;
       return {id,configured:true,platform:p.platform,transport:detail.transport,driver:detail.driver,guidance:detail.guidance,...info,
-        allowLiveView:p.allowLiveView,vysor:{externalAllowed:externalAllowed(p),iframeAllowed:iframeAllowed(p),viewerOpen:vysorViewers.has(id),
+        allowLiveView:!provider&&p.allowLiveView,vysor:{externalAllowed:!provider&&externalAllowed(p),iframeAllowed:!provider&&iframeAllowed(p),viewerOpen:vysorViewers.has(id),
           available:externalAllowed(p)&&['online','paired'].includes(detail.transport)&&viewerIdle(id,p,viewerClaims(id,p)),
           shouldClose:viewerShouldClose(id,p)||vysorViewers.has(id)&&detail.transport!=='online'},busy:Boolean(owner)||leased,sessionState:active?'active':owner?'reserved':leased?'external':'idle',sessionTag:active?state?.tag:undefined,owner:owner?{kind:owner.kind,id:owner.kind==='run'?owner.id:undefined}:undefined,
         externalLease:!owner&&leased,leaseStatus,recoveryAllowed:leaseStatus==='stale'&&canRecoverLease(id,p),server:ready?(server.state==='owned'?'owned':'external'):server.state==='external'?'stopped':server.state,serverReady:ready,serverRefs:server.refs,logCount:sessionLogLines(server.lines,state?.tag).length,
@@ -271,7 +278,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
     catch(error){if(error instanceof EnrollmentError){res.status(400).json({error:error.message});return;}throw error;}
     res.status(201).json({id:body.profileId});
   }));
-  app.get('/api/lab/:device/log',route((req,res)=>{
+  app.get('/api/lab/:device/log',route((req,res)=>{if(provider){res.status(403).json({error:'Private-provider device logs disabled; use normalized run events'});return;}
     const p=getProfile(req.params.device),server=pool.diagnostics(p),state=attributedSession(req.params.device,p),active=state&&activeSessions.get(req.params.device)===state;
     res.json({...server,scope:active?'active-session':state?'last-session':'endpoint',lines:sessionLogLines(server.lines,state?.tag)});
   }));
@@ -377,22 +384,23 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   }
   function recordStartupFailure(r:Run){
     try{if(fs.existsSync(path.join(RESULTS,r.id,'summary.json')))return;
-      const summary:Summary={runId:r.id,name:'Mobile run',flowId:r.input.suite?'suite':'unknown',device:r.input.device??'matrix',environment:r.input.env,dataset:r.input.dataset,...(r.input.suite?{selection:{selectedCaseIds:r.input.selectedCaseIds,selectedUser:r.input.selectedUser,devices:r.claim.devices,...r.accountScope}}:{}),status:r.status,startedAt:r.startedAt,sourceHash:'',steps:[],error:r.status==='cancelled'?'Run cancelled before execution':'Configuration or infrastructure lifecycle error'};
+      const summary:Summary={runId:r.id,engine:engineProvenance(!!provider),name:'Mobile run',flowId:r.input.suite?'suite':'unknown',device:r.input.device??'matrix',environment:r.input.env,dataset:r.input.dataset,...(r.input.suite?{selection:{selectedCaseIds:r.input.selectedCaseIds,selectedUser:r.input.selectedUser,devices:r.claim.devices,...r.accountScope}}:{}),status:r.status,startedAt:r.startedAt,sourceHash:'',steps:[],error:r.status==='cancelled'?'Run cancelled before execution':'Configuration or infrastructure lifecycle error'};
       new Report(summary).finish();r.summary=summary;r.reportHtmlPath=summary.reportHtmlPath;
     }catch{/* Report writing must not change terminal status. */}
   }
   async function executeRun(r:Run){
     try{
+      if(provider)for(const [name,p] of r.selected){const current=getProfile(name);if(profileBinding(current)!==profileBinding(p))throw new Error('Queued profile changed');assertProviderTarget(provider,name,current,r.input.env);}
       if(r.aiFull&&!r.aiFullCheck?.()){r.abort.abort();throw new Error('AI Full Access approval revoked');}
       const {flow,suite,device,devices,env,dataset,data,debug,caseEvidence,selectedCaseIds,selectedUser}=r.input;
       if(flow){
-        const options:RunOptions={caseEvidence:caseEvidence===true&&!r.input.masterData&&!debug,file:flow,device:device!,profile:r.selected.get(device!)!,values:runValues(r.input),environment:env,dataset,catalog:loadCatalog(),signal:r.abort.signal,runId:r.id,progressKey:'1.1',onProgress:e=>progress(r,e),onSession:(active,tag)=>sessionState(device!,r.id,active,tag,r.selected.get(device!)),onEvent:m=>line(r,m),beforeStep:debug?(id,command,signal)=>r.debug.before(id,command,signal):undefined};
-        if(managedRun||r.aiFull){options.prepared=prepare(flow,options.profile,options.values,options.catalog);if(r.aiFull&&options.prepared.sourceHash!==r.flowFingerprint)throw new Error('Full flow changed after submission');progress(r,{kind:'plan',cases:[createProgressPlan({device:device!,platform:options.profile.platform,key:'1.1',ordinal:1,total:1,prepared:options.prepared})]});if(managedRun)await connectable(options.profile);}
+        const options:RunOptions={provider,caseEvidence:caseEvidence===true&&!r.input.masterData&&!debug,file:flow,device:device!,profile:r.selected.get(device!)!,values:runValues(r.input),environment:env,dataset,catalog:loadCatalog(),signal:r.abort.signal,runId:r.id,progressKey:'1.1',onProgress:e=>progress(r,e),onSession:(active,tag)=>sessionState(device!,r.id,active,tag,r.selected.get(device!)),onEvent:m=>line(r,m),beforeStep:debug?(id,command,signal)=>r.debug.before(id,command,signal):undefined};
+        if(managedRun||r.aiFull||provider){options.prepared=prepare(flow,options.profile,options.values,options.catalog,true,provider);if((r.aiFull||provider)&&options.prepared.sourceHash!==r.flowFingerprint)throw new Error('Full flow changed after submission');progress(r,{kind:'plan',cases:[createProgressPlan({device:device!,platform:options.profile.platform,key:'1.1',ordinal:1,total:1,prepared:options.prepared})]});if(managedRun)await connectable(options.profile);}
         const execute=()=>{progress(r,{kind:'case-start',key:'1.1',at:now()});return (deps.run??runFlow)(options);};
         const result=managedRun?await pool.use([options.profile],r.abort.signal,execute):await execute();
         r.status=result.status;r.reportHtmlPath=result.reportHtmlPath;r.summary=result;progress(r,progressResult('1.1',result));
       }else{
-        const result=await runSuite(suite!,{selectedCaseIds,selectedUser,expectedSuiteFingerprint:r.suiteFingerprint,caseEvidence:caseEvidence===true,device,devices,env,dataset,data,signal:r.abort.signal,runId:r.id,parallelLimit:r.claim.slots,onProgress:e=>progress(r,e),onSession:(name,active,tag)=>sessionState(name,r.id,active,tag,r.selected.get(name)),onEvent:m=>line(r,m),withServers:managedRun?async(ps,action)=>{for(const selected of ps)await connectable(selected);await pool.use(ps,r.abort.signal,action);}:undefined}, {profile:id=>{const p=r.selected.get(id);if(!p)throw new Error('Device reservation changed');return p;},environment:getEnvironment,dataset:getDataset,accountCatalog:deps.accountCatalog,catalog:loadCatalog,run:deps.run??runFlow});
+        const result=await runSuite(suite!,{provider,selectedCaseIds,selectedUser,expectedSuiteFingerprint:r.suiteFingerprint,caseEvidence:caseEvidence===true,device,devices,env,dataset,data,signal:r.abort.signal,runId:r.id,parallelLimit:r.claim.slots,onProgress:e=>progress(r,e),onSession:(name,active,tag)=>sessionState(name,r.id,active,tag,r.selected.get(name)),onEvent:m=>line(r,m),withServers:managedRun?async(ps,action)=>{for(const selected of ps)await connectable(selected);await pool.use(ps,r.abort.signal,action);}:undefined}, {profile:id=>{const p=r.selected.get(id);if(!p)throw new Error('Device reservation changed');return p;},environment:getEnvironment,dataset:getDataset,accountCatalog:deps.accountCatalog,catalog:loadCatalog,run:deps.run??runFlow});
         r.status=result.status;r.summary=result;r.reportHtmlPath=result.reportHtmlPath;
       }
     }catch(error){r.status=r.abort.signal.aborted?'cancelled':'error';line(r,error instanceof AppiumServerError?error.message:'Run failed during configuration or infrastructure lifecycle');recordStartupFailure(r);}
@@ -464,21 +472,23 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
         if(!selectedSuite.active||selectedSuite.archived||selectedSuite.config.environment!==body.env||names.some(name=>!selectedSuite.config.devices.includes(name)))throw new Error('Suite environment or device mismatch');
       }
     }
-    if(body.flow){if(body.selectedUser)throw new Error('User selection requires a catalog-scoped suite');if(body.selectedCaseIds)throw new Error('Case selection requires a suite');if(body.devices)throw new Error('Flow requires a single device; submit separate flow runs');body.flow=yamlPath(FLOWS,body.flow);validateGraph(body.flow);if(!body.device)throw new Error('Device required');getProfile(body.device);}
-    else{body.suite=suitePath(body.suite!);const suite=loadSuite(body.suite);if(!suite.active)throw new Error('Inactive suite');if(body.debug)throw new Error('Debug only supports one flow');
+    if(provider&&(aiFull||body.masterData||body.data&&Object.keys(body.data).length||body.debug))throw new Error('Provider runs prohibit AI, raw overrides and debug');
+    if(body.flow){if(body.selectedUser)throw new Error('User selection requires a catalog-scoped suite');if(body.selectedCaseIds)throw new Error('Case selection requires a suite');if(body.devices)throw new Error('Flow requires a single device; submit separate flow runs');body.flow=yamlPath(FLOWS,body.flow);validateGraph(body.flow,[],{steps:0},provider);if(!body.device)throw new Error('Device required');assertProviderTarget(provider,body.device,getProfile(body.device),body.env);}
+    else{body.suite=suitePath(body.suite!);const suite=loadSuite(body.suite,provider);if(!suite.active)throw new Error('Inactive suite');if(body.debug)throw new Error('Debug only supports one flow');
       if(body.masterData)throw new Error('Master fixture mapping denied');
       const selected=suiteSelection(suite,body);body.env=selected.env;body.dataset=selected.dataset;
       // Validate every flow/data/device combination before claiming a device or queuing.
-      const preflight=prepareSuite(body.suite,body,{profile:getProfile,environment:getEnvironment,dataset:getDataset,accountCatalog:deps.accountCatalog,catalog:loadCatalog,run:deps.run??runFlow});plan=suiteProgressPlan(preflight.jobs);body.selectedCaseIds=preflight.selectedCaseIds;body.selectedUser=preflight.selectedUser;suiteFingerprint=preflight.fingerprint;
+      const preflight=prepareSuite(body.suite,{...body,provider},{profile:getProfile,environment:getEnvironment,dataset:getDataset,accountCatalog:deps.accountCatalog,catalog:loadCatalog,run:deps.run??runFlow});plan=suiteProgressPlan(preflight.jobs);body.selectedCaseIds=preflight.selectedCaseIds;body.selectedUser=preflight.selectedUser;suiteFingerprint=preflight.fingerprint;
     }
     if(body.masterData||(body.flow&&(body.dataset||body.data)))runValues(body);
     if([...runs.values()].filter(r=>!terminal(r.status)).length>=20){res.status(429).json({error:'Queue full'});return;}
-    const id=randomUUID(),suite=body.suite?loadSuite(body.suite):undefined;
+    const id=randomUUID(),suite=body.suite?loadSuite(body.suite,provider):undefined;
     const selectedNames=body.device?[body.device]:body.devices??suite!.config.devices;
     const selected=new Map(selectedNames.map(name=>[name,getProfile(name)]));
+    for(const [name,p] of selected)assertProviderTarget(provider,name,p,body.env);
     if(selected.size!==selectedNames.length)throw new Error('Duplicate device profiles');
     const claim=lab.plan(id,'run',selected,Math.min(selected.size,suite?.config.maxParallel??1));
-    if(body.flow){const p=selected.get(body.device!)!,header=loadFlow(body.flow).header;let prepared;try{prepared=prepare(body.flow,p,runValues(body),loadCatalog());if(aiFull)flowFingerprint=prepared.sourceHash;}catch(error){if(aiFull)throw error;/* Configuration errors remain handled by the real run, but retain safe case identity. */}
+    if(body.flow){const p=selected.get(body.device!)!,header=loadFlow(body.flow).header;let prepared;try{prepared=prepare(body.flow,p,runValues(body),loadCatalog(),true,provider);if(aiFull||provider)flowFingerprint=prepared.sourceHash;}catch(error){if(aiFull||provider)throw error;/* Configuration errors remain handled by the real run, but retain safe case identity. */}
       plan=[createProgressPlan({device:body.device!,platform:p.platform,key:'1.1',ordinal:1,total:1,prepared,id:header.id,name:header.name})];}
     const r:Run={id,aiFull,aiFullScope:scopeFingerprint,aiFullCheck:scopeCheck,flowFingerprint,suiteFingerprint,accountScope:suite?.config.account?{role:suite.config.account.role,core:suite.config.account.core}:undefined,claim,selected,status:'queued',startedAt:new Date().toISOString(),input:body,lines:[],listeners:new Set(),abort:new AbortController(),debug:new DebugGate(body.debug),progress:new ProgressTracker(plan)};
     runs.set(r.id,r);res.status(202).json({runId:r.id});work();
@@ -581,7 +591,7 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   app.post('/api/record/start',route(async(req,res)=>{
     const {device,env}=z.object({device:z.string(),env:z.string().optional()}).strict().parse(req.body);
     if(records.size+opening>=3)throw new Error('Recorder capacity reached');
-    const selected=getProfile(device),claim=lab.plan(randomUUID(),'record',new Map([[device,selected]]));
+    const selected=getProfile(device);assertProviderTarget(provider,device,selected,env);const claim=lab.plan(randomUUID(),'record',new Map([[device,selected]]));
     if(!recorderMayClaim(claim)||!lab.claim(claim))throw new AppiumServerError('Thiết bị hoặc driver port đang bận; chọn thiết bị khác hoặc chờ run hiện tại.');
     let retained=false;
     opening++;try{
@@ -608,8 +618,8 @@ export function createApp(deps:{open?:typeof RecorderSession.open;run?:typeof ru
   app.use((_err:unknown,_req:Request,res:Response,_next:NextFunction)=>{if(!res.headersSent)res.status(400).json({error:_err instanceof AppiumServerError?_err.message:'Invalid request, device unavailable, or evidence denied by policy. Review local configuration.'});});
   return app;
 }
-export function startServer(port=Number(process.env.SYNORA_MOBILE_PORT??7737)){
+export function startServer(port=Number(process.env.SYNORA_MOBILE_PORT??7737),deps:Parameters<typeof createApp>[0]={}){
   if(!Number.isSafeInteger(port)||port<1||port>65535)throw new Error('Invalid port');
-  return createApp().listen(port,'127.0.0.1',()=>console.log('Synora Mobile Studio http://127.0.0.1:'+port));
+  return createApp(deps).listen(port,'127.0.0.1',()=>console.log('Synora Mobile Studio http://127.0.0.1:'+port));
 }
 if(require.main===module)startServer();
